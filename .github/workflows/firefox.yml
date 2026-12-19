@@ -1,0 +1,68 @@
+name: Firefox 自托管发布
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 提交 Mozilla 签名并发布到 GitHub Releases
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+concurrency:
+  group: firefox-release
+  cancel-in-progress: false
+
+jobs:
+  firefox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 生成 Firefox 包并检查自托管配置
+        run: |
+          python3 scripts/firefox-build.py
+          unzip -q output/firefox/*-unsigned.zip -d output/firefox/src
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund web-ext@10.10.0
+          "$RUNNER_TEMP/tools/node_modules/.bin/web-ext" lint --self-hosted -s output/firefox/src
+          echo "VERSION=$(jq -r .version manifest.json)" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firefox-unsigned
+          path: output/firefox/*-unsigned.zip
+      - name: 提交 Mozilla 非公开签名
+        if: inputs.publish
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main ]]
+          : "${WEB_EXT_API_KEY:?Missing AMO_JWT_ISSUER}" "${WEB_EXT_API_SECRET:?Missing AMO_JWT_SECRET}"
+          "$RUNNER_TEMP/tools/node_modules/.bin/web-ext" sign --channel=unlisted -s output/firefox/src -a output/signed
+          python3 scripts/firefox-build.py output/signed/*.xpi
+      - uses: actions/upload-artifact@v4
+        if: inputs.publish
+        with:
+          name: firefox-signed
+          path: |
+            output/firefox/*.xpi
+            output/firefox/updates.json
+      - name: 先上传签名包，再更新固定清单
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
+            gh release upload "$tag" output/firefox/*.xpi
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes output/firefox/*.xpi
+          fi
+          if gh release view firefox-updates >/dev/null 2>&1; then
+            gh release upload firefox-updates output/firefox/updates.json --clobber
+          else
+            gh release create firefox-updates --prerelease --target "$GITHUB_SHA" --title "Firefox 自动更新" output/firefox/updates.json
+          fi
