@@ -115,8 +115,25 @@
     return Number(box?.style.getPropertyValue('--bxh-image-ratio')) || (video ? 16 / 9 : 1);
   }
 
+  // 125% 缩放时每 4 个 CSS 像素正好对应 5 个物理像素。限制步长，避免罕见比例大幅改变尺寸。
+  function alignPanel() {
+    const scale = window.devicePixelRatio;
+    let step = 1;
+    for (let n = 1; n <= 10; n++) {
+      if (Math.abs(n * scale - Math.round(n * scale)) < 0.001) {
+        step = n;
+        break;
+      }
+    }
+    panel.style.setProperty('--bxh-pixel-step', step + 'px');
+  }
+  window.addEventListener('resize', () => {
+    if (dialog) alignPanel();
+  });
+
   // 外框只在打开时定一次宽，切帖和缓存恢复只更新内部内容。
   function sizePanel(card) {
+    alignPanel();
     const type = card.dataset.bxhType;
     const text = type === 'text' || type === 'article';
     panel.classList.toggle('bxh-article', type === 'article');
@@ -510,7 +527,8 @@
       .split[data-bxh-background="theme"] body {--media-bg:var(--bxh-page,#f1f3f5)}
       .split .image-text__header-image,.split .bbs-video__video-container:not(:fullscreen) {
         position:fixed!important;inset:0 auto 0 0!important;width:calc(100% - var(--rail))!important;
-        height:100%!important;padding:0!important;margin:0!important;background:var(--media-bg);
+        height:auto!important;max-height:none!important;box-sizing:border-box!important;
+        padding:0!important;margin:0!important;background:var(--media-bg);
       }
       .split .image-text__header-image,.split .image-text__header-image .header-image__container,
       .split .image-text__header-image .header-image__item,.split .image-text__header-image .swiper-slide,

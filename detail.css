@@ -8,12 +8,17 @@ dialog.bxh-detail[open] {
 }
 dialog.bxh-detail::backdrop { background:transparent; }
 .bxh-detail .bxh-window {
-  position:relative;
-  --height:90dvh;
+  position:absolute;
+  --step:var(--bxh-pixel-step,1px);
+  --height:round(nearest,90dvh,var(--step));
   /* 为双栏保留足够的空间。 */
   --limit:max(760px,82vw);
-  width:min(var(--limit), 1240px);
+  --width:min(var(--limit),1240px);
+  --panel-width:round(nearest,var(--width),var(--step));
+  width:var(--panel-width);
   height:var(--height);
+  left:round(nearest,(100vw - var(--panel-width)) / 2,var(--step));
+  top:round(nearest,(100dvh - var(--height)) / 2,var(--step));
   animation:bxh-detail-in .18s ease-out both;
 }
 dialog.bxh-detail.bxh-closing .bxh-window { animation:bxh-detail-out .18s ease-in both; }
@@ -23,16 +28,16 @@ dialog.bxh-detail.bxh-closing { animation:bxh-backdrop-out .18s ease-in both; }
 @keyframes bxh-backdrop-out { from {background:rgba(12,16,22,.74)} to {background:transparent} }
 @media(min-width:901px) {
   .bxh-detail.bxh-fit .bxh-window {
-    width:min(var(--limit),calc(464px + max(360px,var(--height) * var(--ratio,1))));
+    --width:min(var(--limit),calc(464px + max(360px,var(--height) * var(--ratio,1))));
   }
-  dialog.bxh-detail.bxh-text .bxh-window { width:min(680px,var(--limit)); }
-  dialog.bxh-detail.bxh-article .bxh-window { width:min(800px,var(--limit)); }
+  dialog.bxh-detail.bxh-text .bxh-window { --width:min(680px,var(--limit)); }
+  dialog.bxh-detail.bxh-article .bxh-window { --width:min(800px,var(--limit)); }
 }
 .bxh-sheet {
-  display:grid; place-items:center; height:100%; background:white; color:#657080;
+  position:absolute; inset:0; background:white; color:#657080;
   border-radius:var(--bxh-panel-radius, 8px); overflow:hidden; box-shadow:0 18px 70px #0004;
 }
-.bxh-sheet iframe { position:absolute; inset:0; width:100%; height:100%; border:0; border-radius:inherit; }
+.bxh-sheet iframe { display:block; position:absolute; inset:0; width:100%; height:100%; border:0; }
 .bxh-detail button {
   display:grid; place-items:center; box-sizing:border-box; border:none; border-radius:50%;
   background:#ffffffeb; color:#22272d; font:24px/1 Arial,sans-serif; width:40px; height:40px; cursor:pointer;
@@ -41,7 +46,11 @@ dialog.bxh-detail.bxh-closing { animation:bxh-backdrop-out .18s ease-in both; }
 .bxh-detail button:disabled {opacity:.36;cursor:default}
 .bxh-detail .bxh-dismiss {position:absolute;left:-56px;top:0;font-size:30px}
 @media(max-width:900px){
-  dialog.bxh-detail .bxh-window,dialog.bxh-detail.bxh-text .bxh-window {width:calc(100vw - 24px);height:calc(100dvh - 76px);margin:56px auto 20px}
+  dialog.bxh-detail .bxh-window {
+    --width:calc(100vw - 24px);
+    --height:round(nearest,100dvh - 76px,var(--step));
+    top:round(nearest,56px,var(--step));
+  }
   .bxh-detail .bxh-dismiss {left:0;top:-46px}
 }
 /* 右栏先于正文挂载，加载时就使用单栏布局。 */
