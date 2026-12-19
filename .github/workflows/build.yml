@@ -1,0 +1,36 @@
+name: Build extension
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Package extension
+        shell: bash
+        run: git archive --format=zip --output="xiaoheihe-plus-${GITHUB_REF_NAME}.zip" HEAD
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xiaoheihe-plus-${{ github.ref_name }}
+          path: xiaoheihe-plus-${{ github.ref_name }}.zip
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: xiaoheihe-plus-${{ github.ref_name }}.zip
