@@ -1,36 +1,128 @@
-name: Build extension
-
+name: 三浏览器打包与商店送审
 on:
   push:
-    branches:
-      - main
-    tags:
-      - "v*"
+    branches: [main]
+    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      target:
+        description: 选择送审平台，默认仅打包
+        type: choice
+        options: [build, chrome, edge, firefox, all]
+        default: build
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   package:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Package extension
-        shell: bash
-        run: git archive --format=zip --output="xiaoheihe-plus-${GITHUB_REF_NAME}.zip" HEAD
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: xiaoheihe-plus-${{ github.ref_name }}
-          path: xiaoheihe-plus-${{ github.ref_name }}.zip
+          persist-credentials: false
+      - name: 打包三个商店版本
+        env:
+          FIREFOX_ADDON_ID: ${{ vars.FIREFOX_ADDON_ID }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            python3 scripts/store-build.py
+          else
+            python3 scripts/store-build.py "$GITHUB_RUN_NUMBER"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-packages
+          path: output/stores/
           if-no-files-found: error
+          overwrite: true
 
-      - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
         with:
-          files: xiaoheihe-plus-${{ github.ref_name }}.zip
+          name: store-packages
+          path: packages
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: packages/*/*.zip
+
+  submit:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target != 'build')
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        store: [chrome, edge, firefox]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: store-submit-${{ matrix.store }}
+      cancel-in-progress: false
+    steps:
+      - name: 检查平台配置
+        id: config
+        if: github.event_name == 'push' || inputs.target == 'all' || inputs.target == matrix.store
+        env:
+          STORE: ${{ matrix.store }}
+          CHROME_READY: ${{ vars.CHROME_EXTENSION_ID != '' && vars.CHROME_PUBLISHER_ID != '' && secrets.CHROME_CLIENT_ID != '' && secrets.CHROME_CLIENT_SECRET != '' && secrets.CHROME_REFRESH_TOKEN != '' }}
+          EDGE_READY: ${{ vars.EDGE_PRODUCT_ID != '' && secrets.EDGE_CLIENT_ID != '' && secrets.EDGE_API_KEY != '' }}
+          FIREFOX_READY: ${{ vars.FIREFOX_ADDON_ID != '' && secrets.AMO_JWT_ISSUER != '' && secrets.AMO_JWT_SECRET != '' }}
+        run: |
+          key="${STORE^^}_READY"
+          if [[ "${!key}" == true ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::$STORE 缺少商店配置，已跳过送审。详见 docs/store-publish.md"
+            echo "$STORE 缺少商店配置，未送审。" >> "$GITHUB_STEP_SUMMARY"
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then exit 1; fi
+          fi
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: steps.config.outputs.ready == 'true'
+        with:
+          name: store-packages
+          path: packages
+      - name: Chrome Web Store 送审
+        if: steps.config.outputs.ready == 'true' && matrix.store == 'chrome'
+        env:
+          CHROME_EXTENSION_ID: ${{ vars.CHROME_EXTENSION_ID }}
+          CHROME_PUBLISHER_ID: ${{ vars.CHROME_PUBLISHER_ID }}
+          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+        run: python3 scripts/store-submit.py chrome packages/chrome/*.zip
+      - name: Microsoft Edge Add-ons 送审
+        if: steps.config.outputs.ready == 'true' && matrix.store == 'edge'
+        env:
+          EDGE_PRODUCT_ID: ${{ vars.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: python3 scripts/store-submit.py edge packages/edge/*.zip
+      - uses: actions/setup-node@v4
+        if: steps.config.outputs.ready == 'true' && matrix.store == 'firefox'
+        with:
+          node-version: 24
+      - name: 检查 Firefox 公开商店包
+        if: steps.config.outputs.ready == 'true' && matrix.store == 'firefox'
+        run: |
+          unzip -q packages/firefox/*.zip -d firefox-src
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund web-ext@10.10.0
+          "$RUNNER_TEMP/tools/node_modules/.bin/web-ext" lint -s firefox-src
+      - name: Mozilla Add-ons 公开送审
+        if: steps.config.outputs.ready == 'true' && matrix.store == 'firefox'
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: '"$RUNNER_TEMP/tools/node_modules/.bin/web-ext" sign --channel=listed -s firefox-src'
+      - name: 记录送审结果
+        if: steps.config.outputs.ready == 'true'
+        run: echo "${{ matrix.store }} 送审命令已成功执行，请在商店后台查看审核状态。" >> "$GITHUB_STEP_SUMMARY"

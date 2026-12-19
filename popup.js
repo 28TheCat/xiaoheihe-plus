@@ -95,9 +95,10 @@ function saveSetting(patch) {
 }
 
 async function showOriginalLink() {
-  const [tab] = await chrome.tabs.query({active:true, currentWindow:true});
+  const tabs = globalThis.browser?.tabs ?? chrome.tabs;
+  const [tab] = await tabs.query({active:true, currentWindow:true});
   if (!tab?.id) return;
-  const url = await chrome.tabs.sendMessage(tab.id, {type:'bxh-original-post'}).catch(() => null);
+  const url = await tabs.sendMessage(tab.id, {type:'bxh-original-post'}).catch(() => null);
   if (!url) return;
   const link = document.getElementById('originalPost');
   link.href = url;

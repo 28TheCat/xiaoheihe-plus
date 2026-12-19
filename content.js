@@ -14,6 +14,8 @@
 
   let settings = { ...DEFAULT_SETTINGS };
   const extensionStorage = globalThis.chrome?.storage;
+  // Firefox 的 chrome 命名空间使用回调，异步缓存改用 browser API。
+  const cacheStorage = globalThis.browser?.storage?.local ?? extensionStorage?.local;
 
   // Vue Router 首次导航会主动读取 scroll，浏览器的 manual 模式无法阻止它。
   // 只清除首页重载的旧坐标，保留路由索引、前进后退和详情页状态。
@@ -37,7 +39,7 @@
   function saveDimensions() {
     clearTimeout(saveTimer);
     saveTimer = null;
-    extensionStorage?.local?.set({[dimensionKey]: [...dimensions]}).catch(() => {});
+    cacheStorage?.set({[dimensionKey]: [...dimensions]}).catch(() => {});
   }
 
   function updateImage(box) {
@@ -66,7 +68,7 @@
     node.querySelectorAll(imageSelector).forEach(updateImage);
   }
 
-  extensionStorage?.local?.get(dimensionKey).then(data => {
+  cacheStorage?.get(dimensionKey).then(data => {
     for (const [url, size] of data[dimensionKey] || []) {
       if (dimensions.size >= 500) break;
       if (!dimensions.has(url) && Date.now() - size[2] < maxAge) dimensions.set(url, size);
