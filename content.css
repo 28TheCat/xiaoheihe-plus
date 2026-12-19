@@ -1,0 +1,414 @@
+/* Xiaoheihe Plus - 小黑盒瀑布流样式 */
+
+:root { --bxh-panel-radius: 8px; }
+
+/* 保留原站启动动画，让遮罩底色与页面一致。 */
+html.bxh-enabled body .website-loading { background-color: #fff !important; }
+
+.bxh-topbar {
+  position: sticky;
+  flex-shrink: 0;
+  top: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  height: 64px;
+  padding: 0 32px;
+  box-sizing: border-box;
+  background: #fff !important;
+  box-shadow: 0 6px 12px rgba(0,0,0,.06);
+  font: inherit;
+}
+.bxh-topbar-brand {
+  display: flex;
+  align-items: center;
+  flex: 0 0 81px;
+  height: 36px;
+  color: #14191e;
+  font-size: 20px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.bxh-topbar-brand > svg { display: block; width: 81px; height: 36px; }
+.bxh-topbar-brand:not(:has(> svg)) { visibility: hidden; }
+/* 原站仅在导航内为这两条路径填色，SVG 本身设置了 fill="none"。 */
+.bxh-topbar-brand > svg path { fill: #14191e; }
+body:has(> .bxh-floating) .scroll-list__button-group > .scroll-list__top-btn { display: none !important; }
+.bxh-floating { position: fixed; z-index: 2100; }
+.bxh-floating > button {
+  display: grid; place-items: center; width: 56px; height: 56px; padding: 0;
+  border: 0; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,.1);
+  color: #c8cdd2; background: white; cursor: pointer; touch-action: none; user-select: none;
+}
+.bxh-floating > button[hidden] { display: none; }
+.bxh-floating > .bxh-back-top { position: absolute; bottom: calc(100% + 10px); left: 0; }
+.bxh-floating > button:active { cursor: grabbing; }
+.bxh-floating svg { pointer-events: none; display: block; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.bxh-refresh:disabled { cursor: progress; }
+.bxh-refresh:disabled svg { animation: bxh-spin .8s linear infinite; }
+@keyframes bxh-spin { to { transform: rotate(360deg); } }
+.bxh-refresh-status:not(:empty) {
+  position: absolute; top: 50%; transform: translateY(-50%); right: 66px; padding: 7px 12px; border-radius: var(--bxh-panel-radius);
+  background: #252b31; color: white; font-size: 13px; white-space: nowrap;
+}
+.bxh-left .bxh-refresh-status:not(:empty) { right: auto; left: 66px; }
+.bxh-topbar::after { content: ""; flex: 0 0 var(--bxh-actions-width, 92px); }
+.bxh-topbar > :is(.bxh-topbar-native-search, .bxh-standalone-search) {
+  position: relative !important;
+  inset: auto !important;
+  transform: none !important;
+  flex: 0 1 auto;
+  width: clamp(180px, 24vw, 320px) !important;
+  min-width: 0 !important;
+  height: 36px !important;
+  margin: 0 auto !important;
+  box-sizing: border-box;
+}
+.bxh-topbar-native-search :is(.search-input-wrap, .el-autocomplete, .el-input, .el-input__wrapper) {
+  width: 100% !important;
+  height: 36px !important;
+  box-sizing: border-box;
+}
+.bxh-topbar .bxh-topbar-native-search .el-input__wrapper,
+.bxh-topbar .bxh-standalone-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 12px !important;
+  border: 1px solid #e2e6ea !important;
+  border-radius: 8px !important;
+  background: #f7f8f9 !important;
+  box-shadow: none !important;
+  transition: border-color .16s, background-color .16s, box-shadow .16s;
+}
+.bxh-topbar :is(.bxh-topbar-native-search, .bxh-standalone-search) input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #14191e !important;
+  font-size: 13px !important;
+}
+.bxh-topbar input::placeholder { color: #8a9299 !important; opacity: 1; }
+.bxh-topbar :is(.search-input__action--search, .bxh-standalone-search button) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #59636e;
+  cursor: pointer;
+}
+.bxh-topbar :is(.search-input__action--search, .bxh-standalone-search button):hover {
+  background: #e9edf1;
+  color: #14191e;
+}
+.bxh-topbar .search-input__action--search .hb-icon { color: inherit !important; font-size: 16px !important; }
+.bxh-standalone-search svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.bxh-standalone-search [hidden] { display: none !important; }
+.bxh-topbar .bxh-topbar-native-search :is(.search__pull-list, .search-input-popper),
+.bxh-standalone-search > .bxh-search-panel {
+  width: var(--bxh-panel-width, 100%) !important;
+  max-width: none !important;
+  left: 50% !important;
+  right: auto !important;
+  translate: -50% 0;
+  box-sizing: border-box;
+}
+.bxh-topbar-native-search .search__pull-list:has(> .search__suggestion:only-child:empty) {
+  display: none !important;
+}
+.bxh-search-panel {
+  position: absolute;
+  top: 0;
+  /* 展开面板时，输入框两侧的透明区域仍可点击。 */
+  --edge: max(0px, calc(50% - var(--bxh-input-half, 50%)));
+  clip-path: polygon(var(--edge) 0, calc(100% - var(--edge)) 0,
+    calc(100% - var(--edge)) 34px, 100% 34px, 100% 100%, 0 100%, 0 34px, var(--edge) 34px);
+  height: 34px;
+  border: 0;
+  border-radius: 7px;
+}
+
+html.bxh-enabled.bxh-has-nav-search nav.nav {
+  position: fixed !important;
+  inset: 0 0 auto !important;
+  height: 64px !important;
+  padding: 0 32px !important;
+  box-sizing: border-box;
+  background: transparent !important;
+  box-shadow: none !important;
+  pointer-events: none;
+}
+html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content > .nav-icon {
+  display: none !important;
+}
+html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content > .nav-actions {
+  margin-left: auto !important;
+  pointer-events: auto;
+}
+
+html.bxh-enabled #app > main {
+  max-width: 1680px !important;
+  width: 100% !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+/* 顶部导航栏：隐藏导航链接，将搜索框移入顶部 */
+html.bxh-enabled.bxh-has-nav-search nav.nav,
+html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content {
+  overflow: visible !important;
+}
+
+html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content {
+  display: flex !important;
+  max-width: none !important;
+  width: 100% !important;
+  align-items: center !important;
+  gap: 24px !important;
+}
+
+html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content .nav-links {
+  display: none !important;
+}
+
+html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content > .bbs-community__search-module.bxh-nav-search {
+  position: absolute !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  top: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  flex: none !important;
+  width: 328px !important;
+  max-width: calc(100vw - 32px) !important;
+  min-width: 0 !important;
+  height: 42px !important;
+  z-index: 100 !important;
+}
+
+html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content > .bbs-community__search-module.bxh-nav-search .search-input-wrap.search,
+html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content > .bbs-community__search-module.bxh-nav-search .el-autocomplete,
+html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content > .bbs-community__search-module.bxh-nav-search .el-input,
+html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content > .bbs-community__search-module.bxh-nav-search .el-input__wrapper {
+  width: 100% !important;
+  height: 42px !important;
+  box-sizing: border-box !important;
+}
+
+/* 顶栏与原搜索框同为白底，用浅灰底和内描边区分。 */
+html.bxh-enabled.bxh-has-nav-search .bxh-nav-search .el-input__wrapper {
+  background-color: #f1f3f5 !important;
+  box-shadow: inset 0 0 0 1px #cbd1d7 !important;
+  transition: background-color 150ms, box-shadow 150ms;
+}
+
+html.bxh-enabled.bxh-has-nav-search .bxh-nav-search .el-input__wrapper:hover {
+  box-shadow: inset 0 0 0 1px #929ba4 !important;
+}
+
+html.bxh-enabled.bxh-has-nav-search .bxh-nav-search .el-input__wrapper:focus-within {
+  background-color: #f1f3f5 !important;
+  box-shadow: inset 0 0 0 1px #929ba4 !important;
+}
+
+html.bxh-enabled.bxh-has-nav-search .bxh-nav-search .search-input__action--search .hb-icon {
+  color: #606b76 !important;
+}
+
+html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content > .bbs-community__search-module.bxh-nav-search .search__pull-list {
+  top: 48px !important;
+  z-index: 2000 !important;
+}
+
+html.bxh-enabled.bxh-has-nav-search section#page-bbs-community {
+  padding-top: 16px !important;
+}
+
+/* 搜索框已移入顶栏，移除原搜索区的两层遮罩，防止覆盖话题图标。 */
+html.bxh-enabled.bxh-has-nav-search section#page-bbs-community::before,
+html.bxh-enabled.bxh-has-nav-search section#page-bbs-community > .content > main.list::before {
+  content: none !important;
+}
+
+/* 搜索结果保留顶栏下 16px 的间距和列表顶部 8px 的圆角区域。 */
+html.bxh-enabled.bxh-has-nav-search #page-bbs-list {
+  --bxh-search-top: calc(64px + 16px);
+  --bxh-tabs-top: calc(var(--bxh-search-top) + 8px);
+}
+html.bxh-enabled.bxh-has-nav-search #page-bbs-list::before {
+  height: var(--bxh-tabs-top) !important;
+}
+html.bxh-enabled.bxh-has-nav-search #page-bbs-list > .content > .list::before,
+html.bxh-enabled.bxh-has-nav-search #page-bbs-list > .content > .cpt-right-side {
+  top: var(--bxh-search-top) !important;
+}
+html.bxh-enabled.bxh-has-nav-search #page-bbs-list .search-result__tab-header {
+  top: var(--bxh-tabs-top) !important;
+}
+
+html.bxh-enabled.bxh-has-nav-search section#page-bbs-community > .content > .cpt-right-side.right {
+  top: 80px !important;
+}
+
+html.bxh-enabled section#page-bbs-community {
+  max-width: 100% !important;
+  width: 100% !important;
+  padding-left: 20px !important;
+  padding-right: 20px !important;
+  box-sizing: border-box !important;
+}
+
+html.bxh-enabled section#page-bbs-community > .content {
+  max-width: 100% !important;
+  width: 100% !important;
+  display: flex !important;
+  gap: 16px !important;
+}
+
+html.bxh-enabled section#page-bbs-community > .content > main.list {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+}
+
+html.bxh-enabled.bxh-hide-sidebar section#page-bbs-community > .content > .cpt-right-side.right {
+  display: none !important;
+}
+
+/* 瀑布流列表容器 */
+html.bxh-enabled .bbs-home__content-list.bxh-masonry-container {
+  position: relative !important;
+  width: 100% !important;
+  display: block !important;
+  transition: height 0.15s ease;
+}
+
+/* 瀑布流卡片 */
+html.bxh-enabled .bbs-home__content-item.bxh-card {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+  border-radius: var(--bxh-panel-radius) !important;
+  border: 1px solid rgba(128, 128, 128, 0.14) !important;
+  background: var(--bxh-card-bg, #ffffff) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04) !important;
+  overflow: hidden !important;
+  transition: box-shadow 0.18s ease !important;
+}
+
+html.bxh-enabled .bbs-home__content-item.bxh-card:hover {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.09) !important;
+}
+
+html.bxh-enabled .bbs-home__content-item.bxh-card::after {
+  display: none !important;
+}
+
+html.bxh-enabled .bbs-home__content-item.bxh-card > a.hb-cpt__bbs-content {
+  width: 100% !important;
+  padding: 12px 14px !important;
+  box-sizing: border-box !important;
+  display: block !important;
+}
+
+/* 标题与正文：字体与行高继承原站样式，仅保留瀑布流截断与间距 */
+html.bxh-enabled .bbs-home__content-item.bxh-card .bbs-content__title {
+  margin-bottom: 6px !important;
+}
+
+html.bxh-enabled .bxh-card > a[data-bxh-type="article"] .bbs-content__title::before,
+html.bxh-enabled .bxh-card > a[data-bxh-type="article"]:not(:has(.bbs-content__title))::before {
+  content: "文章";
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #ffdf75;
+  color: #493400;
+  font: 600 12px/18px sans-serif;
+  vertical-align: 2px;
+  white-space: nowrap;
+}
+
+html.bxh-enabled .bbs-home__content-item.bxh-card .bbs-content__content {
+  display: -webkit-box !important;
+  -webkit-line-clamp: 5 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+}
+
+/* 重置原站 JS 内联绝对定位的多图容器，改为自适应网格 */
+html.bxh-enabled .bbs-home__content-item.bxh-card .bbs-content__imgs-wrapper {
+  position: relative !important;
+  width: 100% !important;
+  height: auto !important;
+  margin-top: 8px !important;
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)) !important;
+  gap: 6px !important;
+}
+
+html.bxh-enabled .bbs-home__content-item.bxh-card .bbs-content__imgs-wrapper .bbs-content__image {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1 !important;
+  overflow: hidden !important;
+}
+
+html.bxh-enabled .bbs-home__content-item.bxh-card .bbs-content__imgs-wrapper:has(.bbs-content__image:only-of-type) .bbs-content__image {
+  aspect-ratio: var(--bxh-image-ratio, 16 / 10) !important;
+}
+
+html.bxh-enabled .bbs-home__content-item.bxh-card .bbs-content__imgs-wrapper .hb-cpt__image-elem {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+
+/* 重置视频容器尺寸 */
+html.bxh-enabled .bbs-home__content-item.bxh-card .bbs-content__video_wrapper {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 16 / 9 !important;
+  margin-top: 8px !important;
+  overflow: hidden !important;
+}
+
+html.bxh-enabled .bbs-home__content-item.bxh-card .bbs-content__video-cover {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+/* 底部栏紧凑适配 */
+html.bxh-enabled .bbs-home__content-item.bxh-card .bbs-new-style-bottom {
+  margin-top: 10px !important;
+}

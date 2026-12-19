@@ -1,0 +1,92 @@
+{
+  "manifest_version": 3,
+  "name": "Xiaoheihe Plus",
+  "version": "1.1.0",
+  "description": "将小黑盒社区 (xiaoheihe.cn/app/bbs/home) 帖子列表改造为响应式多列瀑布流布局。",
+  "permissions": [
+    "storage"
+  ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Xiaoheihe Plus",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://xiaoheihe.cn/*",
+        "https://*.xiaoheihe.cn/*"
+      ],
+      "js": [
+        "redirect.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://xiaoheihe.cn/*",
+        "https://www.xiaoheihe.cn/*"
+      ],
+      "world": "MAIN",
+      "js": ["refresh.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://xiaoheihe.cn/*",
+        "https://www.xiaoheihe.cn/*"
+      ],
+      "all_frames": true,
+      "css": ["theme.css"],
+      "js": ["theme.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://xiaoheihe.cn/*",
+        "https://www.xiaoheihe.cn/*"
+      ],
+      "css": [
+        "content.css",
+        "detail.css"
+      ],
+      "js": [
+        "layout.js",
+        "content.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://xiaoheihe.cn/*",
+        "https://www.xiaoheihe.cn/*"
+      ],
+      "js": ["detail.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://xiaoheihe.cn/app/bbs/link/*",
+        "https://www.xiaoheihe.cn/app/bbs/link/*",
+        "https://xiaoheihe.cn/app/search/*",
+        "https://www.xiaoheihe.cn/app/search/*"
+      ],
+      "all_frames": true,
+      "world": "MAIN",
+      "css": ["comment-sort.css"],
+      "js": ["detail-frame.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

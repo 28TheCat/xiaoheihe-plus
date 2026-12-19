@@ -1,0 +1,111 @@
+/* 原站及弹窗内嵌样式有多处 !important，用层固定覆盖顺序。 */
+@layer bxh-theme {
+  html.bxh-dark {
+    color-scheme: dark;
+    --bxh-page: #111418;
+    --bxh-surface: #1c2026;
+    --bxh-raised: #272d35;
+    --bxh-line: #353d47;
+    --bxh-text: #e7ebf0;
+    --bxh-muted: #a6b0bd;
+    --bxh-accent: #85bbff;
+    --el-bg-color: var(--bxh-surface);
+    --el-bg-color-overlay: var(--bxh-surface);
+    --el-text-color-primary: var(--bxh-text);
+    --el-text-color-regular: var(--bxh-muted);
+    --el-border-color: var(--bxh-line);
+    --el-fill-color-light: var(--bxh-raised);
+    scrollbar-color: #525c69 var(--bxh-page);
+
+    &, body, #app, .website-loading, .hb-cpt__scroll-list, .bbs-home__content-list,
+    #page-bbs-link :is([data-mask="top-bg"], [data-mask="bottom-bg"]) {
+      background-color: var(--bxh-page) !important;
+      color: var(--bxh-text) !important;
+    }
+    /* 搜索建议嵌入顶栏时，保留下方页面的可见区域。 */
+    &:has(body > .search-wrapper), body:has(> .search-wrapper) {
+      background-color: transparent !important;
+    }
+    &:not(.bxh-has-nav-search) nav.nav,
+    :is(.bxh-topbar, .bxh-card, .bxh-floating button, .bxh-sheet, .bxh-toc,
+        .bxh-detail button, .bxh-sort-menu, .bbs-community-hot-topic, .qr-section,
+        .app-link-item, .hot-search, .hb-cpt__pagination, .hb-cpt-page-header,
+        .page-header__container-bg, .search__pull-list, .search-input-popper,
+        .hb-loading-spinner, .hb-bbs-link, .hb-bbs-link__reply-target, .link-reply,
+        .link-reply__emoji-box, .link-favour__list, .bbs-link__related-recommend,
+        .scroll-list__top-btn),
+    #page-bbs-link :is([data-mask="top-edge"], [data-mask="bottom-edge"]),
+    #page-bbs-link > .content, #page-bbs-link > .content > .list {
+      background-color: var(--bxh-surface) !important;
+      border-color: var(--bxh-line) !important;
+      color: var(--bxh-text) !important;
+    }
+    .bxh-card:hover { border-color: #536070 !important; }
+    :is(.page-header__back-btn, .page-header__share-btn, .scroll-list__top-btn),
+    :is(.page-header__back-btn, .page-header__share-btn, .scroll-list__top-btn) .hb-icon {
+      color: var(--bxh-text) !important;
+    }
+    .page-header__share-btn:hover::after, .scroll-list__top-btn:hover {
+      background-color: var(--bxh-raised) !important;
+    }
+    /* 继承的 scrollbar-color 会覆盖原站隐藏滚动条的 WebKit 样式。 */
+    .link-reply__editor, .link-reply__input { scrollbar-width: none !important; }
+    .link-reply__input-wrapper::after { border-color: var(--bxh-line) !important; }
+    .bxh-topbar-brand > svg path, .nav-icon svg path { fill: var(--bxh-text) !important; }
+    .slide-tab-tab__bar { background-color: var(--bxh-accent) !important; }
+
+    :is(.el-input__wrapper, .bxh-standalone-search, .link-reply__input-wrapper,
+        .page-header__back-btn, .hb-cpt__image--default, .image-text__games,
+        .hb-cpt__content-tag, .comment-item__writer-like,
+        .hot-rank__list-item-game-image, .mini-program__content, .link-comment__comment-children, .bbs-new-style-bottom__rich-stack),
+    :is(.bxh-floating button, .bxh-detail button, .bxh-sort-menu button,
+        .search-input__action--search, .link-comment__comment-item):hover {
+      background-color: var(--bxh-raised) !important;
+      border-color: var(--bxh-line) !important;
+    }
+    .el-input__wrapper, .hb-bbs-link__reply-target { box-shadow: none !important; }
+    :is(.el-input__wrapper, .bxh-standalone-search):focus-within {
+      outline: 1px solid var(--bxh-accent);
+    }
+    :is(.bbs-content__title, .bbs-content__content, .bbs-home__topic-name,
+        .hot-topic-item__name, .hot-topic__name, .title, .nav-link, .game-item__name,
+        .search-pull__section-title, .search-pull__found-name, .hot-rank__list-item-game-name,
+        .search__suggestion, .aside-hot-gmae__header, .slide-tab__tab-label, .back-btn__text,
+        .link-user__username, .link-section-title, .image-text__content, .post__content,
+        .bbs-video__content-wrapper, .link-reply__input, .info-box__username,
+        .comment-item__content, .children-item__comment-content, .link-item__title, .page-header__username,
+        .link-favour__list-item, .mini-program__title, .mini-program__text,
+        .hb-cpt__content-tag .content-tag-text, .comment-item__writer-like,
+        .el-input__inner, .bxh-topbar input, .bxh-comment-sort:hover,
+        .bxh-sort-menu button[aria-pressed=true]) { color: var(--bxh-text) !important; }
+
+    :is(.list-content__username, .bbs-new-style-bottom__rich-node, .hot-topic__more,
+        .hot-rank__tab-item:not(.active), .subtitle, .footer-link, .copyright-text, .report-text, .scroll-list__no-more-desc,
+        .user-info__line-2, .link-section-link-data, .info-box__line-2, .link-item__desc,
+        .children-item__reply-to, .children-item__other-info, .comment-children__load-all,
+        .link-reply__operation-item .hb-icon, .link-reply__operation-desc,
+        .bxh-comment-sort, .bxh-sort-menu button,
+        .bxh-toc button, .search-input__action--search, .search-input__action--search .hb-icon),
+    input::placeholder { color: var(--bxh-muted) !important; }
+    .link-reply__operation-item.active :is(.hb-icon, .link-reply__operation-desc),
+    .link-comment__comment-item :is(.like-box, .unlike-box).active,
+    :is(.bxh-toc button:hover, .post__content a, .image-text__content a, .comment-item__content a,
+        .children-item__comment-creator, .children-item__comment-content a) {
+      color: var(--bxh-accent) !important;
+    }
+    /* 原站悬停时会把分隔线扩展为整条评论的蒙层，改用元素自身的背景。 */
+    .link-comment__comment-item:hover::before,
+    .link-comment__comment-children .comment-children-item:hover::after {
+      content: none !important;
+    }
+    .link-comment__comment-children .comment-children-item:hover {
+      background-color: var(--bxh-line) !important;
+    }
+    #app section::after, main.list::after, .bbs-home__topic-list-wrapper::after,
+    .bbs-home__content-item::after { background-color: var(--bxh-page) !important; }
+    :is(.link-reply, .comment-children__load-all, .link-comment__comment-item + .link-comment__comment-item)::before,
+    :is(.hb-bbs-image-text, .hb-bbs-post, .hb-bbs__video)::after {
+      background-color: var(--bxh-line) !important;
+    }
+  }
+}

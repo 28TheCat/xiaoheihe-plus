@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="theme.js"></script>
+  <title>Xiaoheihe Plus</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="popup">
+    <header class="popup-header">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>Xiaoheihe Plus</h1>
+      </div>
+      <span class="version">v1.1.0</span>
+    </header>
+
+    <main class="popup-body">
+      <label class="row switch-row">
+        <span class="label-group">
+          <span class="label-title">暗黑模式</span>
+          <span class="label-desc">开启深色，关闭后恢复浅色</span>
+        </span>
+        <input type="checkbox" id="darkMode" />
+        <span class="switch"></span>
+      </label>
+
+      <label class="row switch-row">
+        <span class="label-group">
+          <span class="label-title">启用瀑布流布局</span>
+          <span class="label-desc">将社区帖子列表切换为多列瀑布流</span>
+        </span>
+        <input type="checkbox" id="enabled" />
+        <span class="switch"></span>
+      </label>
+
+      <label class="row switch-row">
+        <span class="label-group">
+          <span class="label-title">宽屏隐藏右侧边栏</span>
+          <span class="label-desc">释放右侧空间以展示更多列</span>
+        </span>
+        <input type="checkbox" id="hideSidebar" />
+        <span class="switch"></span>
+      </label>
+
+      <a id="originalPost" target="_blank" rel="noopener" hidden>打开原帖 ↗</a>
+
+      <label class="row switch-row">
+        <span class="label-group">
+          <span class="label-title">自动跳转到社区</span>
+          <span class="label-desc">非社区 URL 自动跳往 www.xiaoheihe.cn/app/bbs/home</span>
+        </span>
+        <input type="checkbox" id="redirectToCommunity" />
+        <span class="switch"></span>
+      </label>
+
+      <div class="row select-row">
+        <span class="label-group">
+          <span class="label-title">瀑布流列数</span>
+          <span class="label-desc">自动模式会根据窗口宽度动态调整</span>
+        </span>
+        <select id="columns">
+          <option value="auto">自动</option>
+          <option value="2">2 列</option>
+          <option value="3">3 列</option>
+          <option value="4">4 列</option>
+          <option value="5">5 列</option>
+          <option value="6">6 列</option>
+        </select>
+      </div>
+    </main>
+
+    <footer class="popup-footer">
+      <span>适用于 xiaoheihe.cn（保留帖子 / 搜索 / 用户页）</span>
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
