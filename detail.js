@@ -1,12 +1,14 @@
 (() => {
   const cards = '.bbs-home__content-item > a.hb-cpt__bbs-content';
   const enabled = () => document.documentElement.classList.contains('bxh-enabled');
+  const opensInNewTab = card => card.dataset.bxhType === 'article' &&
+    !document.documentElement.classList.contains('bxh-inline-articles');
   const valid = a => a.origin === location.origin && /^\/app\/bbs\/link\/\d+\/?$/.test(a.pathname);
   const session = crypto.randomUUID();
   const pool = new Map();
   const idleLimit = 5 * 60 * 1000;
   const progressKey = 'bxh:reading:v1';
-  const rail = '.hb-bbs-link__container';
+  const rail = 'html.bxh-scroll-reply .hb-bbs-link, html:not(.bxh-scroll-reply) .hb-bbs-link__container';
   let positions = new Map();
   try {
     positions = new Map(JSON.parse(sessionStorage.getItem(progressKey) || '[]'));
@@ -69,6 +71,8 @@
     if (!enabled() || !entry.ready || doc?.URL !== entry.url ||
         !document.querySelector('.bbs-home__content-list')) return discard(entry);
     remember(entry);
+    // 切换过排序的弹窗关闭后不复用，避免下次打开仍沿用临时排序。
+    if (view.dataset.bxhTemporarySort) return discard(entry);
     entry.stopRestore?.();
     view.hidden = true;
     view.style.display = 'none';
@@ -97,9 +101,74 @@
     </div>`;
   const sheet = panel.querySelector('.bxh-sheet');
 
+  const options = { ...BXH_DETAIL_DEFAULTS };
+  // 只读列表已有的尺寸，不发请求，也不等待图片解码或视频元数据。
+  function previewRatio(card) {
+    const video = card.dataset.bxhType === 'video';
+    const player = video && card.querySelector('video');
+    if (player?.videoWidth && player.videoHeight) return player.videoWidth / player.videoHeight;
+    const box = card.querySelector(video
+      ? '.bbs-content__video-cover'
+      : '.bbs-content__imgs-wrapper .bbs-content__image');
+    const image = box?.matches('img') ? box : box?.querySelector('img');
+    if (image?.naturalWidth && image.naturalHeight) return image.naturalWidth / image.naturalHeight;
+    return Number(box?.style.getPropertyValue('--bxh-image-ratio')) || (video ? 16 / 9 : 1);
+  }
+
+  // 外框只在打开时定一次宽，切帖和缓存恢复只更新内部内容。
+  function sizePanel(card) {
+    const type = card.dataset.bxhType;
+    const text = type === 'text' || type === 'article';
+    panel.classList.toggle('bxh-article', type === 'article');
+    panel.classList.toggle('bxh-text', text);
+    panel.classList.toggle('bxh-fit', !text && options.fitMedia);
+    panel.style.setProperty('--ratio', text ? 1 : previewRatio(card));
+  }
+
+  function layout(entry) {
+    if (!entry || frame !== entry.view) return;
+    const root = frame.contentDocument?.documentElement;
+    if (!root) return;
+    const previous = root.querySelector(rail);
+    const top = previous?.scrollTop;
+    root.classList.toggle('bxh-pin-author', options.pinAuthor);
+    root.classList.toggle('bxh-scroll-reply', !options.pinReply);
+    root.dataset.bxhBackground = options.mediaBackground;
+    const next = root.querySelector(rail);
+    if (previous && next && previous !== next) {
+      previous.scrollTop = 0;
+      next.scrollTop = top;
+    }
+  }
+
+  chrome.storage.sync.get(BXH_DETAIL_DEFAULTS, values => {
+    Object.assign(options, values);
+    if (frame) layout(pool.get(frame.src));
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'sync' || !Object.keys(options).some(key => changes[key])) return;
+    for (const key of Object.keys(options)) {
+      if (changes[key]) options[key] = changes[key].newValue ?? BXH_DETAIL_DEFAULTS[key];
+    }
+    if (dialog && changes.fitMedia) {
+      panel.classList.toggle('bxh-fit', !panel.classList.contains('bxh-text') && options.fitMedia);
+    }
+    if (frame) layout(pool.get(frame.src));
+  });
+
+  function styleImage(image) {
+    if (!image.naturalWidth) return;
+    const box = image.closest('.header-image__item-image');
+    if (!box) return;
+    box.classList.toggle('bxh-long', image.naturalHeight > image.naturalWidth * 2.5);
+    box.style.setProperty('--bxh-image', 'url(' + JSON.stringify(image.currentSrc || image.src) + ')');
+  }
+
   function neighbors() {
     document.dispatchEvent(new Event('bxh-classify'));
-    const items = [...document.querySelectorAll(cards)].filter(a => valid(a) && a.dataset.bxhType !== 'article');
+    const items = [...document.querySelectorAll(cards)].filter(a =>
+      valid(a) && (a === current || !opensInNewTab(a)) && !a.closest('[data-bxh-blocked]')
+    );
     const i = items.indexOf(current);
     return i < 0 ? [] : [items[i - 1], items[i + 1]];
   }
@@ -176,6 +245,12 @@
     if (doc.fullscreenElement || doc.querySelector('.el-image-viewer__wrapper, .el-overlay:not([style*="display: none"]), [role="dialog"]:not(.bxh-detail)')) return;
     const image = e.target.closest?.('.header-image__hover-container,.header-image__container,.header-image__item-image,.swiper-slide');
     if (!image) return;
+    const long = doc.querySelector('.swiper-slide-active .bxh-long') || doc.querySelector('.header-image__container:not(:has(.swiper-slide-active)) .bxh-long');
+    if (long && long.scrollHeight > long.clientHeight && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      e.preventDefault();
+      long.scrollTop += e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+      return;
+    }
     const side = e.deltaY > 0 || e.deltaX > 0 ? 'right' : 'left';
     const button = frame.contentDocument?.querySelector('.header-image__' + side + '-btn:not(.forbidden)');
     if (button) {
@@ -195,6 +270,7 @@
     if (!dialog) {
       scrollYBefore = window.scrollY;
       opener = card;
+      sizePanel(card);
       dialog = panel;
       const gutter = window.innerWidth - document.documentElement.clientWidth;
       document.documentElement.style.setProperty('--bxh-scrollbar', gutter + 'px');
@@ -205,7 +281,6 @@
     park();
     current = card;
     if (method) history[method]({...history.state, bxhDetail:session}, '', card.href);
-    panel.classList.toggle('bxh-text', card.dataset.bxhType === 'text');
     const cached = pool.get(card.href);
     if (cached && cached.view.contentDocument?.URL === card.href &&
         cached.view.isConnected && Date.now() < cached.expires) {
@@ -213,7 +288,7 @@
       pool.delete(card.href);
       pool.set(card.href, cached);
       frame = cached.view;
-      panel.classList.toggle('bxh-text', cached.text);
+      layout(cached);
       frame.hidden = false;
       frame.style.display = '';
       frame.contentWindow.dispatchEvent(new Event('resize'));
@@ -250,6 +325,12 @@
       const style = doc.createElement('style');
       style.textContent = frameCSS;
       doc.head.append(style);
+      layout(entry);
+      doc.documentElement.classList.toggle('split', ['gallery', 'video'].includes(card.dataset.bxhType));
+      doc.documentElement.classList.toggle('bxh-long-read', card.dataset.bxhType === 'article');
+      doc.addEventListener('load', event => {
+        if (event.target.tagName === 'IMG') styleImage(event.target);
+      }, true);
       view.style.visibility = 'visible';
       doc.addEventListener('keydown', keys);
       doc.addEventListener('wheel', wheel, {passive:false});
@@ -270,8 +351,7 @@
         const media = post.querySelector('.image-text__header-image,.bbs-video__video-container');
         entry.ready = true;
         doc.documentElement.classList.add('bxh-post-ready');
-        entry.text = !media;
-        panel.classList.toggle('bxh-text', entry.text);
+        media?.querySelectorAll('.header-image__item-image img').forEach(styleImage);
         doc.documentElement.classList.toggle('split', !!media);
         doc.defaultView.dispatchEvent(new Event('resize'));
         restore(entry);
@@ -304,7 +384,7 @@
     if (!card.dataset.bxhType) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (card.dataset.bxhType === 'article') window.open(card.href, '_blank', 'noopener');
+    if (opensInNewTab(card)) window.open(card.href, '_blank', 'noopener');
     else open(card, 'pushState');
   }, true);
 
@@ -382,6 +462,8 @@
     }
     #page-bbs-link .image-text__container {margin-top:0!important;padding:4px 0 16px!important}
     #page-bbs-link .link-section-user {position:static!important;margin-top:0!important}
+    #page-bbs-link .link-section-user .link-user__info {display:flex!important;flex-direction:column;justify-content:center!important}
+    #page-bbs-link .link-section-user .user-info__line-2 {display:none!important}
     #page-bbs-link .link-comment .comment__comment-header {position:relative!important;top:auto!important}
     #page-bbs-link .link-comment__comment-item:hover {
       background-color:rgba(20,25,30,.016)!important
@@ -405,23 +487,54 @@
         opacity:0!important
       }
     }
-    @media(min-width:760px){
-      .split body {--rail:clamp(360px,38vw,464px)}
+    .bxh-pin-author #page-bbs-link .hb-bbs-link:has(.link-section-user) {
+      padding-top:68px!important;box-sizing:border-box!important
+    }
+    .bxh-pin-author #page-bbs-link .link-section-user {
+      position:fixed!important;inset:0 0 auto auto!important;width:var(--rail)!important;height:68px!important;
+      display:flex!important;align-items:center!important;padding:0 20px!important;box-sizing:border-box!important;z-index:20;
+      background:var(--bxh-surface,white)!important;border-bottom:1px solid var(--bxh-line,#edf0f3)
+    }
+    .bxh-pin-author #page-bbs-link .hb-bbs-link__container {padding-top:4px!important}
+    .bxh-scroll-reply #page-bbs-link .hb-bbs-link {overflow-y:auto!important;scrollbar-width:none;overscroll-behavior:contain}
+    .bxh-scroll-reply #page-bbs-link .hb-bbs-link__container {
+      flex:none!important;height:auto!important;overflow:visible!important;padding-bottom:16px!important
+    }
+    /* 从宽图切到文字时，仅收窄内层阅读区。 */
+    html:not(.split) body {--rail:min(100%,680px)}
+    html.bxh-long-read:not(.split) body {--rail:min(100%,800px)}
+    html:not(.split) #page-bbs-link>.content>.list {margin-inline:auto!important}
+    html.bxh-pin-author:not(.split) #page-bbs-link .link-section-user {left:0!important;margin-inline:auto!important}
+    @media(min-width:680px){
+      .split body {--rail:clamp(360px,calc(100vw - 320px),464px);--media-bg:#111315}
+      .split[data-bxh-background="theme"] body {--media-bg:var(--bxh-page,#f1f3f5)}
       .split .image-text__header-image,.split .bbs-video__video-container:not(:fullscreen) {
         position:fixed!important;inset:0 auto 0 0!important;width:calc(100% - var(--rail))!important;
-        height:100%!important;padding:0!important;margin:0!important;background:#111315;
+        height:100%!important;padding:0!important;margin:0!important;background:var(--media-bg);
       }
       .split .image-text__header-image,.split .image-text__header-image .header-image__container,
       .split .image-text__header-image .header-image__item,.split .image-text__header-image .swiper-slide,
       .split .image-text__header-image .header-image__item-image,
       .split .bbs-video__video-container:not(:fullscreen),.split .bbs-video__video-box:not(:fullscreen) {
-        border-top-right-radius:0!important;border-bottom-right-radius:0!important
+        border-radius:0!important
       }
       .split .header-image__container,.split .header-image__item,.split .header-image__item-image {
-        width:100%!important;height:100%!important;max-height:none!important;background:#111315!important
+        width:100%!important;height:100%!important;max-height:none!important;background:var(--media-bg)!important
       }
-      .split .header-image__container .swiper-slide {background:#111315!important}
-      .split .header-image__item-image img {object-fit:contain!important}
+      .split .header-image__container .swiper-slide {background:var(--media-bg)!important}
+      .split .header-image__item-image {position:relative;overflow:hidden;isolation:isolate}
+      .split .header-image__item-image img {
+        width:100%!important;height:100%!important;object-fit:contain!important;position:relative
+      }
+      .split[data-bxh-background="blur"] .header-image__item-image:not(.bxh-long)::before {
+        content:"";position:absolute;inset:-32px;background:var(--bxh-image) center/cover;
+        filter:blur(24px) brightness(.55);pointer-events:none
+      }
+      .split .header-image__item-image.bxh-long {
+        display:block!important;overflow-y:auto!important;overscroll-behavior:contain;scrollbar-width:thin
+      }
+      .split .header-image__item-image.bxh-long img {height:auto!important;max-height:none!important}
+      .split .bbs-video__video-box video {object-fit:contain!important}
       .split .header-image-pagination {position:absolute;bottom:18px;width:100%;z-index:10}
       .split .swiper-pagination-bullet {background:white!important}
       .split .header-image__hover-container :is(.header-image__left-btn,.header-image__right-btn) {

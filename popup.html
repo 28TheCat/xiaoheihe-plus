@@ -45,6 +45,15 @@
         <span class="switch"></span>
       </label>
 
+      <label class="row switch-row">
+        <span class="label-group">
+          <span class="label-title">在新标签页打开文章</span>
+          <span class="label-desc">关闭后，瀑布流中的文章在页内弹窗打开</span>
+        </span>
+        <input type="checkbox" id="openArticlesInNewTab" />
+        <span class="switch"></span>
+      </label>
+
       <a id="originalPost" target="_blank" rel="noopener" hidden>打开原帖 ↗</a>
 
       <label class="row switch-row">
@@ -70,12 +79,95 @@
           <option value="6">6 列</option>
         </select>
       </div>
+      <details class="detail-options">
+        <summary>详情弹窗设置</summary>
+        <div class="filters">
+          <label class="row switch-row">按首图或视频比例调整宽度
+            <input type="checkbox" id="fitMedia" /><span class="switch"></span>
+          </label>
+          <label class="row switch-row">固定作者栏
+            <input type="checkbox" id="pinAuthor" /><span class="switch"></span>
+          </label>
+          <label class="row switch-row">固定底部互动栏
+            <input type="checkbox" id="pinReply" /><span class="switch"></span>
+          </label>
+          <label class="row">图片背景
+            <select id="mediaBackground">
+              <option value="dark">深色</option>
+              <option value="blur">模糊</option>
+              <option value="theme">跟随主题</option>
+            </select>
+          </label>
+        </div>
+      </details>
+      <section class="filters">
+        <label class="row switch-row">
+          <span class="label-title">屏蔽视频帖子</span>
+          <input type="checkbox" id="blockVideos" />
+          <span class="switch"></span>
+        </label>
+        <label class="row switch-row">
+          <span class="label-title">禁止视频自动播放</span>
+          <input type="checkbox" id="disableAutoplay" />
+          <span class="switch"></span>
+        </label>
+        <label class="row switch-row">
+          <span class="label-group">
+            <span class="label-title">屏蔽主评论插眼</span>
+            <span class="label-desc">主评论带有 CY 标记时隐藏整楼</span>
+          </span>
+          <input type="checkbox" id="blockRootCy" />
+          <span class="switch"></span>
+        </label>
+        <label class="row switch-row">
+          <span class="label-group">
+            <span class="label-title">屏蔽楼中楼插眼</span>
+            <span class="label-desc">仅隐藏可见楼层中带有 CY 标记的回复</span>
+          </span>
+          <input type="checkbox" id="blockReplyCy" />
+          <span class="switch"></span>
+        </label>
+        <form class="keywords">
+          <div class="row">
+            <label for="postKeywords">帖子关键词</label>
+            <button type="button" class="batch">批量编辑</button>
+          </div>
+          <input id="postKeywords" placeholder="匹配标题、正文、分区或话题" autocomplete="off" />
+          <button>添加</button>
+          <div class="tags"></div>
+        </form>
+        <form class="keywords">
+          <div class="row">
+            <label class="switch-row row">
+              <span>屏蔽评论关键词</span>
+              <input type="checkbox" id="commentKeywordsEnabled" />
+              <span class="switch"></span>
+            </label>
+            <button type="button" class="batch">批量编辑</button>
+          </div>
+          <input id="commentKeywords" aria-label="评论关键词" placeholder="匹配评论或回复正文" autocomplete="off" />
+          <button>添加</button>
+          <div class="tags"></div>
+        </form>
+      </section>
     </main>
 
     <footer class="popup-footer">
       <span>适用于 xiaoheihe.cn（保留帖子 / 搜索 / 用户页）</span>
     </footer>
   </div>
+  <dialog id="batchEditor" aria-labelledby="batchTitle">
+    <form method="dialog">
+      <h2 id="batchTitle"></h2>
+      <label for="batchWords" class="label-desc">每行一个关键词，保存时自动去重并忽略空行</label>
+      <textarea id="batchWords" rows="9" spellcheck="false" autofocus></textarea>
+      <div class="row">
+        <button value="cancel">取消</button>
+        <button value="save">保存</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="detail-settings.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

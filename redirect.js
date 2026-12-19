@@ -8,6 +8,7 @@
     '/app/search/',
     '/app/search',
     '/app/user/',
+    '/app/topic/game/',
     '/app/user',
     '/app/login',
     '/login',

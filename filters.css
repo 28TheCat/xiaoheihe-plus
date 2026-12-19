@@ -1,0 +1,4 @@
+html body [data-bxh-blocked],
+html body .link-comment__comment-children:has(.comment-children-item[data-bxh-blocked]):not(:has(.comment-children-item:not([data-bxh-blocked]))) {
+  display: none !important;
+}

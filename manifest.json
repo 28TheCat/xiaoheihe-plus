@@ -48,8 +48,8 @@
         "https://www.xiaoheihe.cn/*"
       ],
       "all_frames": true,
-      "css": ["theme.css"],
-      "js": ["theme.js"],
+      "css": ["theme.css", "filters.css"],
+      "js": ["theme.js", "filters.js", "app-links.js", "autoplay.js"],
       "run_at": "document_start"
     },
     {
@@ -72,7 +72,7 @@
         "https://xiaoheihe.cn/*",
         "https://www.xiaoheihe.cn/*"
       ],
-      "js": ["detail.js"],
+      "js": ["detail-settings.js", "detail.js"],
       "run_at": "document_idle"
     },
     {

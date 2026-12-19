@@ -8,6 +8,7 @@
   const DEFAULT_SETTINGS = {
     enabled: true,
     hideSidebar: true,
+    openArticlesInNewTab: true,
     columns: 'auto',
   };
 
@@ -93,6 +94,7 @@
   });
   let standaloneBar = null;
   let nativeSearchPlaceholder = null;
+  let searchFallbackTimer = null;
 
   function createStandaloneSearch() {
     const form = document.createElement('form');
@@ -190,6 +192,8 @@
   }
 
   function releaseSearch() {
+    clearTimeout(searchFallbackTimer);
+    searchFallbackTimer = null;
     if (!standaloneSearchEl) return;
     standaloneSearchEl.classList.remove('bxh-topbar-native-search');
     if (nativeSearchPlaceholder?.parentNode) {
@@ -201,12 +205,18 @@
     standaloneSearchEl = null;
   }
 
-  function syncSearch() {
+  function syncSearch(allowFallback = false) {
     // root observer 与设置变化都会触发导航栏同步；栏尚未挂载或已被移除时不处理搜索框。
     if (!standaloneBar?.isConnected) return;
     if (nativeSearchPlaceholder?.isConnected && standaloneSearchEl.parentNode === standaloneBar) return;
     const source = document.querySelector(SEARCH_MODULE_SELECTOR);
     if (!source && !nativeSearchPlaceholder && standaloneSearchEl?.parentNode === standaloneBar) return;
+    // 首页顶栏已有固定高度，等待原生搜索框，避免先显示临时表单再替换。
+    if (!source && !allowFallback && /^\/app\/bbs\/home\/?$/.test(location.pathname)) {
+      if (standaloneSearchEl) releaseSearch();
+      searchFallbackTimer ??= setTimeout(() => syncSearch(true), 5000);
+      return;
+    }
     const previous = standaloneSearchEl?.querySelector('input');
     const typing = previous && previous === document.activeElement;
     releaseSearch();
@@ -231,6 +241,7 @@
     const html = document.documentElement;
     html.classList.toggle('bxh-enabled', Boolean(settings.enabled));
     html.classList.toggle('bxh-disabled', !settings.enabled);
+    html.classList.toggle('bxh-inline-articles', !settings.openArticlesInNewTab);
     html.classList.toggle('bxh-hide-sidebar', Boolean(settings.enabled && settings.hideSidebar));
     html.classList.toggle('bxh-has-nav-search', Boolean(settings.enabled && standaloneBar && standaloneBar.isConnected));
   }
@@ -401,10 +412,10 @@
     container.classList.add('bxh-masonry-container');
 
     const items = Array.from(container.children).filter((el) =>
-      el.matches(ITEM_SELECTOR)
+      el.matches(ITEM_SELECTOR) && !el.hasAttribute('data-bxh-blocked')
     );
     for (const item of heights.keys()) {
-      if (item.parentElement !== container || !item.matches(ITEM_SELECTOR)) {
+      if (item.parentElement !== container || !item.matches(ITEM_SELECTOR) || item.hasAttribute('data-bxh-blocked')) {
         resizeObserver.unobserve(item);
         heights.delete(item);
       }
@@ -455,6 +466,15 @@
     container.style.height = `${totalHeight}px`;
   }
 
+  const summarySelector = '.bbs-content__content';
+
+  function markSummary(summary) {
+    // 列表没有可靠的截断标记。仅给较长、没有句末标点的摘要补省略号。
+    const text = summary.textContent.trim();
+    const unfinished = text.length >= 64 && !/[。！？!?….～~」』”’）》】)\]]$/u.test(text);
+    summary.toggleAttribute('data-bxh-unfinished', unfinished);
+  }
+
   function attachContainer(container) {
     if (activeContainer === container) return;
     detachContainer();
@@ -483,11 +503,24 @@
     });
     resizeObserver.observe(container);
 
+    container.querySelectorAll(summarySelector).forEach(markSummary);
     if (listMutationObserver) listMutationObserver.disconnect();
     listMutationObserver = new MutationObserver((mutations) => {
       let needsLayout = false;
       for (const m of mutations) {
-        if ((m.target === container && m.type === 'childList') ||
+        if (m.type === 'characterData' || m.type === 'childList') {
+          const summary = (m.type === 'characterData' ? m.target.parentElement : m.target)?.closest(summarySelector);
+          if (summary) markSummary(summary);
+          if (m.type === 'characterData') continue;
+          for (const node of m.addedNodes) {
+            if (node.nodeType !== 1) continue;
+            if (node.matches(summarySelector)) markSummary(node);
+            node.querySelectorAll(summarySelector).forEach(markSummary);
+          }
+        }
+        if (m.attributeName === 'data-bxh-blocked') {
+          scheduleLayout();
+        } else if ((m.target === container && m.type === 'childList') ||
             (m.attributeName === 'href' && m.target.matches('a.hb-cpt__bbs-content'))) {
           needsLayout = true;
         } else if (settings.enabled) {
@@ -506,7 +539,7 @@
       }
     });
     listMutationObserver.observe(container, {
-      childList:true, subtree:true, attributes:true, attributeFilter:['src','srcset','href']
+      childList:true, characterData:true, subtree:true, attributes:true, attributeFilter:['src','srcset','href','data-bxh-blocked']
     });
 
     // 图片只更新尺寸，实际高度变化由 ResizeObserver 合并处理。
@@ -573,6 +606,9 @@
       if (area !== 'sync') return;
       if (changes.enabled) settings.enabled = changes.enabled.newValue;
       if (changes.hideSidebar) settings.hideSidebar = changes.hideSidebar.newValue;
+      if (changes.openArticlesInNewTab) {
+        settings.openArticlesInNewTab = changes.openArticlesInNewTab.newValue ?? DEFAULT_SETTINGS.openArticlesInNewTab;
+      }
       if (changes.columns) settings.columns = changes.columns.newValue;
 
       syncNavSearch();

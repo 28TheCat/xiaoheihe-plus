@@ -4,23 +4,138 @@
   let busy = false;
   let messageTimer;
 
-  // 列表链接不区分文章和图文。只把当前卡片的展示类型交给隔离环境。
-  function classifyCards() {
-    const client = document.querySelector('#app')?.__vue_app__?._context.provides.VUE_QUERY_CLIENT;
-    const pages = client?.getQueryData(queryKey)?.pages || [];
-    const types = new Map();
-    for (const page of pages) {
-      for (const post of page.links || []) {
-        const imageText = [26, 27, 28].includes(Number(post.link_tag));
-        const type = Number(post.has_video) ? 'video' : imageText
-          ? (post.imgs?.length ? 'gallery' : 'text') : 'article';
-        types.set(String(post.linkid), type);
+  const visibleTimes = new Set();
+  let timeTimer;
+  function updateTime(el) {
+    const date = new Date(Number(el.dataset.published));
+    const now = new Date();
+    let text;
+    if (date.toDateString() === now.toDateString()) {
+      const minutes = Math.floor((now - date) / 60000);
+      text = minutes < 1 ? '刚刚'
+        : minutes < 60 ? minutes + '分钟前'
+        : Math.floor(minutes / 60) + '小时前';
+    } else {
+      const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      text = date.toDateString() === yesterday.toDateString()
+        ? '昨天 ' + date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+        : date.toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric',
+            ...(date.getFullYear() !== now.getFullYear() && { year: 'numeric' }) });
+    }
+    if (el.textContent !== text) el.textContent = text;
+  }
+
+  function syncClock() {
+    if (document.hidden || !visibleTimes.size) {
+      clearInterval(timeTimer);
+      timeTimer = null;
+    } else if (!timeTimer) {
+      timeTimer = setInterval(() => visibleTimes.forEach(updateTime), 60000);
+    }
+  }
+  const timeObserver = new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) {
+      if (isIntersecting && target.isConnected) {
+        visibleTimes.add(target);
+        updateTime(target);
+      } else {
+        visibleTimes.delete(target);
+        if (!target.isConnected) timeObserver.unobserve(target);
       }
     }
+    syncClock();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) visibleTimes.forEach(updateTime);
+    syncClock();
+  });
+
+  function showPublishTime(card, seconds) {
+    const spacer = card.querySelector('.bbs-new-style-bottom__spacer');
+    if (!spacer) return;
+    let el = spacer.querySelector('.bxh-publish-time');
+    const ms = Number(seconds) * 1000;
+    if (!Number.isFinite(ms) || ms <= 0 || ms > Date.now() + 60000) {
+      el?.remove();
+      return;
+    }
+    if (el?.dataset.published === String(ms)) return;
+    if (!el) {
+      el = document.createElement('time');
+      el.className = 'bxh-publish-time';
+      spacer.append(el);
+      timeObserver.observe(el);
+    }
+    const date = new Date(ms);
+    el.dataset.published = String(ms);
+    el.dateTime = date.toISOString();
+    el.title = date.toLocaleString('zh-CN', { hour12: false });
+    updateTime(el);
+  }
+
+  // 索引跟随 Vue Query 的数据快照释放，不复制原帖或另发请求。
+  const indexes = new WeakMap();
+  function indexFeed(data) {
+    if (!data?.pages) return;
+    if (indexes.has(data)) return indexes.get(data);
+    const posts = new Map();
+    for (const page of data.pages) {
+      for (const post of page.links || []) {
+        if (post?.linkid == null) continue;
+        const topics = Array.isArray(post.topics) ? post.topics : [];
+        const names = new Set();
+        for (const group of [topics, post.hashtags, post.act_hashtags]) {
+          if (!Array.isArray(group)) continue;
+          for (const tag of group) {
+            if (typeof tag?.name === 'string' && tag.name.trim()) names.add(tag.name.trim());
+          }
+        }
+        posts.set(String(post.linkid), {
+          post,
+          type: Number(post.has_video) ? 'video' : [26, 27, 28].includes(Number(post.link_tag))
+            ? (post.imgs?.length ? 'gallery' : 'text') : 'article',
+          names: [...names].join('\n'),
+          ids: topics.map(t => t?.topic_id).filter(id => id != null).join(','),
+        });
+      }
+    }
+    indexes.set(data, posts);
+    return posts;
+  }
+
+  function setField(card, key, value) {
+    if (!value) {
+      if (card.hasAttribute(key)) card.removeAttribute(key);
+    } else if (card.getAttribute(key) !== value) card.setAttribute(key, value);
+  }
+
+  let cache, unsubscribe;
+  function classifyCards() {
+    const client = document.querySelector('#app')?.__vue_app__?._context?.provides?.VUE_QUERY_CLIENT;
+    const nextCache = client?.getQueryCache?.();
+    if (cache !== nextCache) {
+      unsubscribe?.();
+      cache = nextCache;
+      unsubscribe = cache?.subscribe?.(({ type, query, action }) => {
+        if (query.queryKey.length !== 1 || query.queryKey[0] !== queryKey[0]) return;
+        if (type === 'removed' || (type === 'updated' && action?.type === 'success')) {
+          queueMicrotask(classifyCards);
+        }
+      });
+    }
+    const posts = indexFeed(client?.getQueryData(queryKey));
     for (const card of document.querySelectorAll('.bbs-home__content-item > a.hb-cpt__bbs-content')) {
       const id = card.pathname.split('/').filter(Boolean).pop();
-      const type = types.get(id) || '';
-      if (card.dataset.bxhType !== type) card.dataset.bxhType = type;
+      const entry = posts?.get(id);
+      setField(card, 'data-bxh-type', entry?.type);
+      setField(card, 'data-bxh-topics', entry?.names);
+      setField(card, 'data-bxh-topic-ids', entry?.ids);
+      showPublishTime(card, entry?.post.create_at);
+      const rich = card.querySelector('.bbs-new-style-bottom__rich');
+      if (rich && (!rich.hasAttribute('title') || rich.hasAttribute('data-bxh-tooltip'))) {
+        setField(rich, 'title', entry?.names);
+        rich.toggleAttribute('data-bxh-tooltip', !!entry?.names);
+      }
     }
   }
   document.addEventListener('bxh-classify', classifyCards);

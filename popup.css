@@ -36,7 +36,7 @@
 }
 
 body {
-  width: 300px;
+  width: 332px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
   background: var(--bg);
   color: var(--fg);
@@ -45,7 +45,7 @@ body {
 
 .popup {
   /* Chrome sizes the popup from its content while the initial viewport is tiny. */
-  padding: 14px 16px;
+  padding: 12px 16px;
 }
 
 .popup-header {
@@ -82,8 +82,8 @@ body {
 .popup-body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px 0;
+  gap: 8px;
+  padding: 8px 0;
 }
 
 .row {
@@ -172,3 +172,72 @@ select {
   color: var(--muted);
   text-align: center;
 }
+
+.detail-options summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.detail-options .filters { border: 0; gap: 10px; }
+
+.filters {
+  border-top: 1px solid var(--border);
+  padding-top: 9px;
+  display: grid;
+  gap: 7px;
+}
+
+.keywords {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+}
+
+.keywords > .row, .tags { grid-column: 1 / -1; }
+.keywords input:not([type="checkbox"]), .keywords button, #batchEditor button, #batchWords {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 12px;
+  background: var(--bg);
+  color: var(--fg);
+  min-width: 0;
+}
+.keywords button, #batchEditor button[value="save"] {
+  cursor: pointer;
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: transparent;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 90px;
+  overflow: auto;
+}
+.tags:empty { display: none; }
+.tags button {
+  background: var(--border);
+  color: var(--fg);
+  padding: 3px 8px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.tags button:hover { border-color: var(--muted); }
+.keywords .batch {
+  padding: 2px 0;
+  background: transparent;
+  color: var(--muted);
+}
+.keywords .batch:hover { color: var(--fg); text-decoration: underline; }
+#batchEditor {
+  margin: auto;
+  width: 90%;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--fg);
+}
+#batchEditor::backdrop { background: rgb(0 0 0 / 35%); }
+#batchEditor h2 { font-size: 14px; margin-bottom: 6px; }
+#batchWords { width: 100%; margin: 10px 0; resize: vertical; line-height: 1.6; }
+#batchEditor button { cursor: pointer; }

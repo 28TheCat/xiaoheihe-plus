@@ -19,71 +19,64 @@
     document.documentElement.append(style);
   }
 
-  // The detail page has already fetched its comment JSON with the site's
-  // authenticated client. Sort those rendered root comments locally so the
-  // site's reply, like and report handlers remain attached to each item.
-  const modes = [
-    ['default', '默认'],
-    ['latest', '最新'],
-    ['author', '作者优先'],
-  ];
-  let activeMode = 'default';
-  let list;
-  let originalOrder = new WeakMap();
-  let sequence = 0;
+  const postId = () => location.pathname.match(/^\/app\/bbs\/link\/(\d+)\/?$/)?.[1];
+  const states = new Map();
+  let displayed;
 
-  function rootComments(container) {
-    return [...container.children].filter(el => el.matches('.link-comment__comment-item'));
+  // 仅在切换排序触发的这次重载中传递选项，读取后立即从历史记录移除。
+  const pending = history.state?.bxhPendingSort;
+  if (pending) {
+    const { bxhPendingSort, ...rest } = history.state;
+    history.replaceState(rest, '');
+  }
+  let returnToComments = !!pending && pending.id === postId();
+
+  function receiveOptions(state, data) {
+    const options = data?.result?.sort_filter;
+    if (!Array.isArray(options) || !options.length || state.options.size) return;
+    for (const item of options) {
+      if (typeof item?.key !== 'string' && typeof item?.key !== 'number') continue;
+      const key = String(item.key);
+      state.options.set(key, String(item.text || item.name || item.label || key || '默认'));
+    }
+    if (!state.options.size) return;
+    if (!state.options.has(state.mode)) {
+      state.saved = null;
+      state.mode = state.options.keys().next().value;
+    }
+    ensureControls();
   }
 
-  function vueComment(el) {
-    // Vue wraps the comment component in an operation-menu component. Walk
-    // the component ancestry to reuse its already-loaded JSON props.
-    let component = el.__vueParentComponent;
-    while (component) {
-      const value = component.props?.comments;
-      if (Array.isArray(value) && value[0]) return value[0];
-      component = component.parent;
-    }
-    return null;
-  }
-
-  function authorId() {
-    const profile = document.querySelector('.link-section-user a[href*="/user/"]');
-    return profile?.getAttribute('href')?.match(/\/user\/(\d+)/)?.[1] || '';
-  }
-
-  function order(container) {
-    if (list !== container) {
-      list = container;
-      originalOrder = new WeakMap();
-      sequence = 0;
-    }
-    const items = rootComments(container);
-    for (const item of items) {
-      if (!originalOrder.has(item)) originalOrder.set(item, sequence++);
-    }
-    const author = authorId();
-    const ordered = [...items].sort((a, b) => {
-      const ca = vueComment(a), cb = vueComment(b);
-      if (activeMode === 'author') {
-        const ownA = ca?.is_link_owner === true || ca?.is_link_owner === 1 || ca?.is_link_owner === '1';
-        const ownB = cb?.is_link_owner === true || cb?.is_link_owner === 1 || cb?.is_link_owner === '1';
-        const userA = String(ca?.user?.userid ?? ca?.user?.user_id ?? '');
-        const userB = String(cb?.user?.userid ?? cb?.user?.user_id ?? '');
-        const priorityA = ownA || (!!author && userA === author);
-        const priorityB = ownB || (!!author && userB === author);
-        if (priorityA !== priorityB) return priorityA ? -1 : 1;
+  const open = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function(method, url, ...rest) {
+    if (String(method).toUpperCase() === 'GET' && String(url).includes('/bbs/app/link/tree')) {
+      const request = new URL(url, document.baseURI);
+      const id = request.searchParams.get('link_id');
+      if (request.origin === 'https://api.xiaoheihe.cn' &&
+          /^\/bbs\/app\/link\/tree\/?$/.test(request.pathname) && /^\d+$/.test(id)) {
+        if (!states.has(id)) {
+          const saved = pending?.id === id ? pending.mode : null;
+          states.set(id, { id, saved, mode: saved ?? request.searchParams.get('sort_filter'), options: new Map() });
+        }
+        const state = states.get(id);
+        if (state.saved !== null) {
+          request.searchParams.set('sort_filter', state.saved);
+          url = request.href;
+        }
+        const result = open.call(this, method, url, ...rest);
+        this.addEventListener('loadend', () => {
+          if (this.status !== 200 || state.options.size) return;
+          let data;
+          try {
+            data = this.responseType === 'json' ? this.response : JSON.parse(this.responseText);
+          } catch { return; }
+          receiveOptions(state, data);
+        }, { once: true });
+        return result;
       }
-      if (activeMode === 'latest') {
-        const timeA = Number(ca?.create_at ?? ca?.create_time ?? 0);
-        const timeB = Number(cb?.create_at ?? cb?.create_time ?? 0);
-        if (timeA !== timeB) return timeB - timeA;
-      }
-      return originalOrder.get(a) - originalOrder.get(b);
-    });
-    if (ordered.some((item, index) => items[index] !== item)) ordered.forEach(item => container.append(item));
-  }
+    }
+    return open.call(this, method, url, ...rest);
+  };
 
   const trigger = document.createElement('button');
   trigger.type = 'button';
@@ -99,20 +92,25 @@
   const menu = document.createElement('dialog');
   menu.className = 'bxh-sort-menu';
   menu.setAttribute('aria-label', '评论排序');
-  menu.innerHTML = modes.map(([mode, label]) =>
-    `<button type="button" data-mode="${mode}">${label}</button>`).join('');
+  const error = document.createElement('div');
+  error.setAttribute('role', 'alert');
 
-  function updateSelection() {
-    for (const option of menu.querySelectorAll('[data-mode]')) {
-      const selected = option.dataset.mode === activeMode;
-      option.setAttribute('aria-pressed', String(selected));
-      if (selected) {
-        trigger.querySelector('span').textContent = option.textContent;
-        trigger.setAttribute('aria-label', '评论排序，当前为' + option.textContent);
-      }
+  function renderOptions(state) {
+    menu.replaceChildren();
+    for (const [mode, label] of state.options) {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.dataset.mode = mode;
+      option.textContent = label;
+      option.setAttribute('aria-pressed', String(mode === state.mode));
+      menu.append(option);
     }
+    error.textContent = '';
+    menu.append(error);
+    const label = state.options.get(state.mode);
+    trigger.querySelector('span').textContent = label;
+    trigger.setAttribute('aria-label', '评论排序，当前为' + label);
   }
-  updateSelection();
 
   function positionMenu() {
     if (!menu.open) return;
@@ -154,21 +152,39 @@
           event.clientY < r.top || event.clientY > r.bottom) menu.close();
       return;
     }
-    if (button.dataset.mode) {
-      activeMode = button.dataset.mode;
-      updateSelection();
-      order(list);
+    const mode = button.dataset.mode;
+    if (!displayed.options.has(mode)) return;
+    if (mode === displayed.mode) return menu.close();
+    try {
+      history.replaceState({ ...history.state, bxhPendingSort: { id: displayed.id, mode } }, '');
+    } catch {
+      error.textContent = '暂时无法切换排序，请重试';
+      return;
     }
+    if (host) host.dataset.bxhTemporarySort = '1';
     menu.close();
+    // 让站点清空旧游标并重新请求第一页；弹窗内只刷新当前 iframe。
+    location.reload();
   };
 
   function ensureControls() {
+    const state = states.get(postId());
     const header = document.querySelector('.link-comment .comment__comment-header');
-    const container = document.querySelector('.link-comment .link-comment__list');
-    if (menu.open && (!header || !container || container !== list)) menu.close();
-    if (!header || !container) return;
+    if (menu.open && (!header || state !== displayed)) menu.close();
+    if (!header || !state?.options.size) {
+      trigger.remove();
+      displayed = null;
+      return;
+    }
+    if (displayed !== state) {
+      displayed = state;
+      renderOptions(state);
+    }
     if (trigger.parentElement !== header) header.append(trigger);
-    order(container);
+    if (returnToComments) {
+      returnToComments = false;
+      requestAnimationFrame(() => header.scrollIntoView({block:'start'}));
+    }
   }
 
   const commentObserver = new MutationObserver(() => ensureControls());

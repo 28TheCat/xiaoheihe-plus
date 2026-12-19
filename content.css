@@ -361,6 +361,16 @@ html.bxh-enabled .bbs-home__content-item.bxh-card .bbs-content__content {
   overflow: hidden !important;
 }
 
+html.bxh-enabled .bxh-card .bbs-content__content[data-bxh-unfinished]::after {
+  content: "\2060…";
+  color: #1677e8;
+  font-weight: 600;
+}
+
+html.bxh-enabled.bxh-dark .bxh-card .bbs-content__content[data-bxh-unfinished]::after {
+  color: #62adff;
+}
+
 /* 重置原站 JS 内联绝对定位的多图容器，改为自适应网格 */
 html.bxh-enabled .bbs-home__content-item.bxh-card .bbs-content__imgs-wrapper {
   position: relative !important;
@@ -412,3 +422,19 @@ html.bxh-enabled .bbs-home__content-item.bxh-card .bbs-content__video-cover {
 html.bxh-enabled .bbs-home__content-item.bxh-card .bbs-new-style-bottom {
   margin-top: 10px !important;
 }
+
+.bbs-home__content-item .bbs-new-style-bottom__spacer:has(.bxh-publish-time) {
+  display: flex;
+  align-items: center;
+  min-width: max-content;
+}
+
+.bxh-publish-time {
+  margin-inline: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  color: #727b85;
+}
+
+html.bxh-dark .bxh-publish-time { color: #9ba6b2; }
