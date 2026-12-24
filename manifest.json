@@ -26,16 +26,6 @@
     {
       "matches": [
         "https://xiaoheihe.cn/*",
-        "https://*.xiaoheihe.cn/*"
-      ],
-      "js": [
-        "redirect.js"
-      ],
-      "run_at": "document_start"
-    },
-    {
-      "matches": [
-        "https://xiaoheihe.cn/*",
         "https://www.xiaoheihe.cn/*"
       ],
       "world": "MAIN",

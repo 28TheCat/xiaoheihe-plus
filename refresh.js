@@ -96,6 +96,8 @@
             ? (post.imgs?.length ? 'gallery' : 'text') : 'article',
           names: [...names].join('\n'),
           ids: topics.map(t => t?.topic_id).filter(id => id != null).join(','),
+          communities: JSON.stringify(topics.filter(t => t?.topic_id != null)
+            .map(t => ({ id: String(t.topic_id), name: t.name || String(t.topic_id) }))),
         });
       }
     }
@@ -130,6 +132,10 @@
       setField(card, 'data-bxh-type', entry?.type);
       setField(card, 'data-bxh-topics', entry?.names);
       setField(card, 'data-bxh-topic-ids', entry?.ids);
+      setField(card, 'data-bxh-communities', entry?.communities);
+      const author = entry?.post.user;
+      setField(card, 'data-bxh-author-id', String(entry?.post.userid ?? author?.userid ?? ''));
+      setField(card, 'data-bxh-author-name', author?.username || author?.nickname);
       showPublishTime(card, entry?.post.create_at);
       const rich = card.querySelector('.bbs-new-style-bottom__rich');
       if (rich && (!rich.hasAttribute('title') || rich.hasAttribute('data-bxh-tooltip'))) {
@@ -192,14 +198,5 @@
     refreshFeed();
   }, true);
 
-  document.addEventListener('keydown', event => {
-    if (!event.isTrusted || event.key.toLowerCase() !== 'r' || event.repeat || event.ctrlKey || event.metaKey ||
-        event.shiftKey || event.altKey || event.isComposing ||
-        !/^\/app\/bbs\/home\/?$/.test(location.pathname) ||
-        !document.querySelector('.bxh-topbar')) return;
-    const target = event.target;
-    if (target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName || '')) return;
-    event.preventDefault();
-    refreshFeed();
-  }, true);
+  document.addEventListener('bxh-refresh-feed', refreshFeed);
 })();

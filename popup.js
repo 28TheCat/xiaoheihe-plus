@@ -4,7 +4,6 @@ const DEFAULT_SETTINGS = {
   enabled: true,
   hideSidebar: true,
   openArticlesInNewTab: true,
-  redirectToCommunity: true,
   columns: 'auto',
 };
 
@@ -20,18 +19,35 @@ function loadSettings() {
     document.getElementById('enabled').checked = Boolean(items.enabled);
     document.getElementById('hideSidebar').checked = Boolean(items.hideSidebar);
     document.getElementById('openArticlesInNewTab').checked = items.openArticlesInNewTab;
-    document.getElementById('redirectToCommunity').checked = Boolean(items.redirectToCommunity);
     document.getElementById('columns').value = String(items.columns ?? 'auto');
   });
 }
 
 function setupFilters() {
   const local = chrome.storage.local;
+  const panel = document.getElementById('cardBlocks');
+  const labels = { post: '帖子', author: '作者', community: '社区' };
+  local.get(null, values => {
+    const tags = panel.querySelector('.tags');
+    for (const [key, name] of Object.entries(values)) {
+      if (!key.startsWith('bxhBlock:')) continue;
+      const [, kind, id] = key.split(':');
+      const button = document.createElement('button');
+      button.textContent = labels[kind] + ' · ' + name + ' ×';
+      button.title = '解除屏蔽（ID ' + id + '）';
+      button.onclick = () => local.remove(key, () => {
+        button.remove();
+        panel.hidden = !tags.childElementCount;
+      });
+      tags.append(button);
+    }
+    panel.hidden = !tags.childElementCount;
+  });
   const editor = document.getElementById('batchEditor');
   const area = document.getElementById('batchWords');
-  local.get({ blockVideos: false, disableAutoplay: false, blockRootCy: false, blockReplyCy: false,
+  local.get({ hideReadPosts: false, blockVideos: false, disableAutoplay: false, blockRootCy: false, blockReplyCy: false,
     commentKeywordsEnabled: true, postKeywords: [], commentKeywords: [] }, values => {
-    for (const key of ['blockVideos', 'disableAutoplay', 'blockRootCy', 'blockReplyCy', 'commentKeywordsEnabled']) {
+    for (const key of ['hideReadPosts', 'blockVideos', 'disableAutoplay', 'blockRootCy', 'blockReplyCy', 'commentKeywordsEnabled']) {
       const toggle = document.getElementById(key);
       toggle.checked = values[key];
       toggle.addEventListener('change', () => local.set({ [key]: toggle.checked }));
@@ -124,10 +140,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('openArticlesInNewTab').addEventListener('change', (e) => {
     saveSetting({ openArticlesInNewTab: e.target.checked });
-  });
-
-  document.getElementById('redirectToCommunity').addEventListener('change', (e) => {
-    saveSetting({ redirectToCommunity: e.target.checked });
   });
 
   document.getElementById('columns').addEventListener('change', (e) => {

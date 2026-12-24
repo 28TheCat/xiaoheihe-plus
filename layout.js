@@ -4,11 +4,13 @@
 window.XiaoheiheMasonryLayout = (() => {
   function resolveGrid(containerWidth, settingColumns, gap, cardWidth) {
     const manual = Number.isInteger(settingColumns) && settingColumns >= 2 && settingColumns <= 6;
-    // 自动模式按目标宽度估算列数，放不下最小宽度时减列。
-    const capacity = Math.floor((containerWidth + gap) / (cardWidth.min + gap));
-    const preferred = Math.round((containerWidth + gap) / (cardWidth.target + gap));
-    const autoCount = Math.max(1, Math.min(capacity, preferred));
-    const colCount = manual ? (containerWidth < 520 ? 1 : settingColumns) : autoCount;
+    // 手动列数是上限，空间不足时逐列减少。
+    const minWidth = manual ? 260 : cardWidth.min;
+    const capacity = Math.floor((containerWidth + gap) / (minWidth + gap));
+    const preferred = manual
+      ? settingColumns
+      : Math.round((containerWidth + gap) / (cardWidth.target + gap));
+    const colCount = Math.max(1, Math.min(capacity, preferred));
     const available = resolveColumnWidth(containerWidth, colCount, gap);
     const colWidth = manual ? available : Math.min(available, cardWidth.max);
     const offset = Math.floor((containerWidth - colCount * colWidth - (colCount - 1) * gap) / 2);

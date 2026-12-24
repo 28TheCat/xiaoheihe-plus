@@ -66,3 +66,27 @@ html.bxh-enabled .hb-bbs-post .post__content :is(h1,h2,h3,h4,[role=heading]) {sc
 .bxh-toc button {display:block;text-align:left;background:none;border:none;padding:8px 0;color:#626b75;font:14px/1.5 inherit;cursor:pointer}
 .bxh-toc button:hover {color:#1769db}
 @media(max-width:1240px){.bxh-toc{display:none}}
+
+html.bxh-enabled.bxh-immersive :is(.bxh-topbar, nav.nav, .bxh-floating, .bxh-toc, .cpt-right-side) {
+  display:none!important;
+}
+dialog.bxh-detail.bxh-immersive .bxh-window {
+  --width:100vw; --height:100dvh; top:0; left:0;
+}
+.bxh-detail.bxh-immersive .bxh-sheet {border-radius:0}
+.bxh-detail.bxh-immersive .bxh-dismiss {left:8px;top:8px;z-index:1}
+
+dialog.bxh-shortcuts {
+  position:fixed; inset:0; margin:auto; padding:22px 26px; width:min(360px,92vw);
+  max-height:90dvh; overflow:auto; box-sizing:border-box; border:0; border-radius:12px;
+  background:var(--bxh-surface,white); color:var(--bxh-text,#202833); font:14px/1.5 system-ui;
+}
+.bxh-shortcuts::backdrop {background:#10182099}
+.bxh-shortcuts button {float:right;cursor:pointer;border:0;background:none;color:inherit;font:24px/1 Arial}
+.bxh-shortcuts h2 {font-size:18px;margin:0 0 16px}
+.bxh-shortcuts p {margin:10px 0}
+.bxh-shortcuts kbd {
+  display:inline-block; min-width:20px; padding:2px 5px; text-align:center;
+  background:var(--bxh-raised,#f2f5f8); border:1px solid var(--bxh-line,#dce2e8); border-radius:5px;
+}
+.bxh-shortcuts small {color:var(--bxh-muted,#626b75)}

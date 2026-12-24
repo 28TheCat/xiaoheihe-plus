@@ -214,6 +214,8 @@ select {
   overflow: auto;
 }
 .tags:empty { display: none; }
+#cardBlocks summary { cursor: pointer; margin-bottom: 6px; }
+#cardBlocks button { font: inherit; border: 0; cursor: pointer; max-width: 100%; }
 .tags button {
   background: var(--border);
   color: var(--fg);

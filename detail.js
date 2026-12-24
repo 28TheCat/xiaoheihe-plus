@@ -100,6 +100,32 @@
       <div class="bxh-sheet"></div>
     </div>`;
   const sheet = panel.querySelector('.bxh-sheet');
+  const help = document.createElement('dialog');
+  help.className = 'bxh-shortcuts';
+  help.setAttribute('aria-label', '键盘快捷键');
+  help.innerHTML = `
+    <button type="button" aria-label="关闭帮助">×</button>
+    <h2>键盘快捷键</h2>
+    <p><kbd>J</kbd> / <kbd>K</kbd> 下一帖 / 上一帖</p>
+    <p><kbd>↓</kbd> / <kbd>↑</kbd> 弹窗切帖</p>
+    <p><kbd>←</kbd> / <kbd>→</kbd> 上一张 / 下一张</p>
+    <p><kbd>R</kbd> 刷新首页推荐</p>
+    <p><kbd>F</kbd> 切换沉浸模式</p>
+    <p><kbd>H</kbd> 隐藏当前帖或鼠标悬停的帖子</p>
+    <p><kbd>T</kbd> 回到顶部</p>
+    <p><kbd>Esc</kbd> 关闭弹窗</p>
+    <p><kbd>?</kbd> 显示或关闭帮助</p>
+    <small>重新加载页面可恢复手动隐藏的帖子。</small>`;
+  help.onclick = e => {
+    if (e.target === help || e.target.closest('button')) help.close();
+  };
+  help.onclose = () => { if (!help.open) help.remove(); };
+
+  function resetShortcuts() {
+    help.close();
+    panel.classList.remove('bxh-immersive');
+    document.documentElement.classList.toggle('bxh-immersive', false);
+  }
 
   const options = { ...BXH_DETAIL_DEFAULTS };
   // 只读列表已有的尺寸，不发请求，也不等待图片解码或视频元数据。
@@ -170,6 +196,7 @@
     if (dialog && changes.fitMedia) {
       panel.classList.toggle('bxh-fit', !panel.classList.contains('bxh-text') && options.fitMedia);
     }
+    if (!options.keyboardShortcuts) resetShortcuts();
     if (frame) layout(pool.get(frame.src));
   });
 
@@ -184,13 +211,26 @@
   function neighbors() {
     document.dispatchEvent(new Event('bxh-classify'));
     const items = [...document.querySelectorAll(cards)].filter(a =>
-      valid(a) && (a === current || !opensInNewTab(a)) && !a.closest('[data-bxh-blocked]')
+      valid(a) && (a === current || (!current.isConnected && a.href === current.href) ||
+        (!opensInNewTab(a) && !a.closest('[data-bxh-blocked]')))
     );
-    const i = items.indexOf(current);
+    const i = current.isConnected ? items.indexOf(current) : items.findIndex(a => a.href === current.href);
     return i < 0 ? [] : [items[i - 1], items[i + 1]];
   }
 
   function step(delta) {
+    if (!current) {
+      document.dispatchEvent(new Event('bxh-classify'));
+      const items = [...document.querySelectorAll(cards)].filter(a =>
+        a.dataset.bxhType && valid(a) && !opensInNewTab(a) && !a.closest('[data-bxh-blocked]'));
+      if (delta < 0) items.reverse();
+      const item = items.find(a => {
+        const rect = a.getBoundingClientRect();
+        return rect.bottom > 0 && rect.top < innerHeight && rect.height > 0;
+      });
+      if (item) open(item, 'pushState');
+      return;
+    }
     const item = neighbors()[delta > 0 ? 1 : 0];
     if (item && !closing) open(item, 'replaceState');
   }
@@ -216,6 +256,8 @@
 
   function finishClose() {
     if (!dialog || closeTimer) return;
+    help.close();
+    panel.classList.remove('bxh-immersive');
     closing = true;
     panel.classList.add('bxh-closing');
     closeTimer = window.setTimeout(destroy, 300);
@@ -239,21 +281,56 @@
   }
 
   function keys(e) {
-    if (!dialog || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    const doc = e.target.ownerDocument || document;
-    if (doc.fullscreenElement || doc.querySelector('.el-image-viewer__wrapper, .el-overlay:not([style*="display: none"]), [role="dialog"]:not(.bxh-detail)')) return;
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      close();
-    } else if (!e.repeat && !e.target.isContentEditable && !e.target.closest?.('textarea,input,select,video,.video-js,[role="slider"]')) {
-      if (['ArrowUp','ArrowDown'].includes(e.key)) {
+    if (!enabled() || !options.keyboardShortcuts || closing || e.defaultPrevented || e.repeat ||
+        e.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey ||
+        (e.shiftKey && e.key !== '?')) return;
+    const key = e.key.toLowerCase();
+    if (!['j','k','r','f','h','t','?','escape','arrowup','arrowdown','arrowleft','arrowright'].includes(key)) return;
+    if (help.open) {
+      if (key === '?' || key === 'escape') {
         e.preventDefault();
-        step(e.key === 'ArrowDown' ? 1 : -1);
-      } else if (['ArrowLeft','ArrowRight'].includes(e.key)) {
-        const side = e.key === 'ArrowRight' ? 'right' : 'left';
-        frame.contentDocument?.querySelector('.header-image__' + side + '-btn:not(.forbidden)')?.click();
+        help.close();
       }
+      return;
     }
+    const home = /^\/app\/bbs\/home\/?$/.test(location.pathname);
+    if (!dialog && !home && !valid(location)) return;
+    const doc = e.target.ownerDocument || document;
+    if (doc.fullscreenElement || doc.designMode === 'on' ||
+        e.composedPath().some(el => el.isContentEditable || el.matches?.(
+          'textarea,input,select,video,.video-js,[role="slider"],[role="textbox"],[role="searchbox"],[role="combobox"],.link-comment__reply,.hb-bbs-link__reply-target'
+        )) || doc.querySelector(':popover-open, .el-image-viewer__wrapper, .el-overlay:not([style*="display: none"]), dialog[open]:not(.bxh-detail), [role="dialog"]:not(.bxh-detail)')) return;
+
+    if (key === '?') {
+      document.body.append(help);
+      help.showModal();
+    } else if (key === 'escape' && dialog) {
+      close();
+    } else if (((home || dialog) && (key === 'j' || key === 'k')) ||
+               (dialog && (key === 'arrowup' || key === 'arrowdown'))) {
+      step(key === 'j' || key === 'arrowdown' ? 1 : -1);
+    } else if (dialog && (key === 'arrowleft' || key === 'arrowright')) {
+      const side = key === 'arrowright' ? 'right' : 'left';
+      frame.contentDocument?.querySelector('.header-image__' + side + '-btn:not(.forbidden)')?.click();
+    } else if (key === 'r' && home && !dialog) {
+      document.dispatchEvent(new Event('bxh-refresh-feed'));
+    } else if (key === 'f') {
+      (dialog || document.documentElement).classList.toggle('bxh-immersive');
+    } else if (key === 'h') {
+      const card = current || document.querySelector(cards + ':hover') || document.activeElement?.closest(cards);
+      if (!card || !valid(card)) return;
+      document.dispatchEvent(new CustomEvent('bxh-hide-post', {detail:card.pathname}));
+      if (dialog) {
+        const [prev, next] = neighbors();
+        if (next || prev) open(next || prev, 'replaceState');
+        else close();
+      }
+    } else if (key === 't') {
+      if (frame) pool.get(frame.src)?.stopRestore?.();
+      const scroller = frame ? frame.contentDocument?.querySelector(rail) : window;
+      scroller?.scrollTo({top:0, behavior:'instant'});
+    } else return;
+    e.preventDefault();
   }
 
   function wheel(e) {
@@ -297,7 +374,13 @@
     }
     park();
     current = card;
-    if (method) history[method]({...history.state, bxhDetail:session}, '', card.href);
+    if (method) {
+      const bxhPost = {
+        url:card.href, type:card.dataset.bxhType, home:listEntry.url, key:listEntry.key,
+        ratio:panel.style.getPropertyValue('--ratio')
+      };
+      history[method]({...history.state, bxhDetail:session, bxhPost}, '', card.href);
+    }
     const cached = pool.get(card.href);
     if (cached && cached.view.contentDocument?.URL === card.href &&
         cached.view.isConnected && Date.now() < cached.expires) {
@@ -384,7 +467,8 @@
     sheet.append(view);
   }
 
-  panel.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  // Esc 由 keys 统一处理，避免浏览器在编辑评论或禁用快捷键时直接关闭 dialog。
+  panel.addEventListener('cancel', e => e.preventDefault());
   panel.addEventListener('animationend', e => {
     if (e.target === panel && e.animationName === 'bxh-backdrop-out') destroy();
   });
@@ -405,13 +489,47 @@
     else open(card, 'pushState');
   }, true);
 
-  // 仅接管本次列表创建的历史项，防止 Vue 路由重建瀑布流。
+  // 刷新后推荐列表可能已变化，仍可用历史项中的类型和比例打开原帖。
+  function reopen(post) {
+    document.dispatchEvent(new Event('bxh-classify'));
+    let item = [...document.querySelectorAll(cards)].find(a => a.href === post.url);
+    if (!item?.dataset.bxhType) {
+      item = document.createElement('a');
+      item.href = post.url;
+      item.dataset.bxhType = post.type;
+    }
+    open(item, 'replaceState');
+    if (post.ratio) panel.style.setProperty('--ratio', post.ratio);
+  }
+
+  const initialURL = location.href;
+  let pending = globalThis.bxhPendingPost;
+  delete globalThis.bxhPendingPost;
+  function restoreDialog() {
+    if (!pending || !document.documentElement.matches('.bxh-enabled, .bxh-disabled')) return;
+    const post = pending;
+    pending = null;
+    if (location.href !== post.home && location.href !== post.url) return;
+    if (!enabled()) {
+      if (location.href === post.home) location.replace(post.url);
+      else location.reload();
+      return;
+    }
+    const { bxhDetail, bxhPost, ...state } = history.state || {};
+    listEntry = {url:post.home, state, key:post.key};
+    reopen(post);
+  }
+
+  // 首页刷新后 session 会变化，前进时仍可识别从该首页打开的帖子。
   window.addEventListener('popstate', e => {
-    if (e.state?.bxhDetail === session && enabled()) {
-      const item = [...document.querySelectorAll(cards)].find(a => a.href === location.href);
-      if (!item) return;
+    pending = null;
+    const post = e.state?.bxhPost;
+    if (e.state?.bxhDetail && post?.url === location.href && valid(location) &&
+        (e.state.bxhDetail === session || post.home === initialURL) &&
+        !document.documentElement.classList.contains('bxh-disabled')) {
       e.stopImmediatePropagation();
-      open(item);
+      pending = post;
+      restoreDialog();
     } else if (dialog) {
       if (/^\/app\/bbs\/home\/?$/.test(location.pathname)) e.stopImmediatePropagation();
       finishClose();
@@ -420,6 +538,10 @@
 
   let article, toc;
   function syncArticle() {
+    restoreDialog();
+    if (!enabled() || (!dialog && !valid(location) && !/^\/app\/bbs\/home\/?$/.test(location.pathname))) {
+      resetShortcuts();
+    }
     if (dialog && !enabled()) close();
     if (!enabled() || !document.querySelector('.bbs-home__content-list')) {
       for (const entry of pool.values()) {

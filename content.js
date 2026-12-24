@@ -1,4 +1,17 @@
 (() => {
+  // 在 Vue Router 读取地址前恢复列表路由。只处理弹窗创建的历史项，直达链接仍由原站打开。
+  const state = history.state;
+  const post = state?.bxhPost;
+  if (state?.bxhDetail && post?.url === location.href && /^\/app\/bbs\/link\/\d+\/?$/.test(location.pathname) &&
+      ['reload', 'back_forward'].includes(performance.getEntriesByType('navigation')[0]?.type)) {
+    const home = URL.parse(post.home);
+    if (home?.origin === location.origin && /^\/app\/bbs\/home\/?$/.test(home.pathname)) {
+      const { bxhDetail, bxhPost, ...listState } = state;
+      globalThis.bxhPendingPost = post;
+      history.replaceState(listState, '', home.href);
+    }
+  }
+
   const LIST_SELECTOR = '.bbs-home__content-list';
   const ITEM_SELECTOR = '.bbs-home__content-item';
   const SEARCH_MODULE_SELECTOR = '.bbs-community__search-module:not(.bxh-topbar-native-search), #page-bbs-list > .search-wrapper';

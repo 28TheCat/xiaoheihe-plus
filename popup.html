@@ -54,21 +54,21 @@
         <span class="switch"></span>
       </label>
 
-      <a id="originalPost" target="_blank" rel="noopener" hidden>打开原帖 ↗</a>
-
       <label class="row switch-row">
         <span class="label-group">
-          <span class="label-title">自动跳转到社区</span>
-          <span class="label-desc">非社区 URL 自动跳往 www.xiaoheihe.cn/app/bbs/home</span>
+          <span class="label-title">键盘快捷键</span>
+          <span class="label-desc">按 ? 查看帮助，关闭后方向键也停用</span>
         </span>
-        <input type="checkbox" id="redirectToCommunity" />
+        <input type="checkbox" id="keyboardShortcuts" />
         <span class="switch"></span>
       </label>
+
+      <a id="originalPost" target="_blank" rel="noopener" hidden>打开原帖 ↗</a>
 
       <div class="row select-row">
         <span class="label-group">
           <span class="label-title">瀑布流列数</span>
-          <span class="label-desc">自动模式会根据窗口宽度动态调整</span>
+          <span class="label-desc">手动设置为列数上限，窗口较窄时自动减列</span>
         </span>
         <select id="columns">
           <option value="auto">自动</option>
@@ -102,6 +102,14 @@
       </details>
       <section class="filters">
         <label class="row switch-row">
+          <span class="label-group">
+            <span class="label-title">隐藏已读帖子</span>
+            <span class="label-desc">关闭时，已读帖子会降低亮度</span>
+          </span>
+          <input type="checkbox" id="hideReadPosts" />
+          <span class="switch"></span>
+        </label>
+        <label class="row switch-row">
           <span class="label-title">屏蔽视频帖子</span>
           <input type="checkbox" id="blockVideos" />
           <span class="switch"></span>
@@ -127,6 +135,10 @@
           <input type="checkbox" id="blockReplyCy" />
           <span class="switch"></span>
         </label>
+        <details id="cardBlocks" hidden>
+          <summary>管理卡片屏蔽</summary>
+          <div class="tags"></div>
+        </details>
         <form class="keywords">
           <div class="row">
             <label for="postKeywords">帖子关键词</label>
