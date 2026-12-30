@@ -164,6 +164,11 @@ html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content > .nav-actions {
   pointer-events: auto;
 }
 
+/* 隐藏原站顶栏的 APP 和 PC 下载入口。 */
+html.bxh-enabled nav.nav .nav-actions .nav-downloads {
+  display: none !important;
+}
+
 html.bxh-enabled #app > main {
   max-width: 1680px !important;
   width: 100% !important;
