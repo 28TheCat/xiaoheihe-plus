@@ -60,8 +60,8 @@
     }
   }
 
-  chrome.storage.local.get({ disableAutoplay: false }, values => setEnabled(values.disableAutoplay));
-  chrome.storage.onChanged.addListener((changes, area) => {
+  bxhExt.storage.local.get({ disableAutoplay: false }, values => setEnabled(values.disableAutoplay));
+  bxhExt.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.disableAutoplay) setEnabled(!!changes.disableAutoplay.newValue);
   });
 })();

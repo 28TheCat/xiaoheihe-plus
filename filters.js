@@ -1,4 +1,6 @@
 (() => {
+  if (window.frameElement?.classList.contains('bxh-search-panel')) return;
+
   const defaults = {
     hideReadPosts: false, blockVideos: false, blockRootCy: false, blockReplyCy: false,
     postKeywords: [], commentKeywords: [], commentKeywordsEnabled: true,
@@ -32,10 +34,11 @@
   function markRead(id) {
     const time = Date.now();
     readPosts.set(id, time);
-    chrome.storage.local.set({ [readPrefix + id]: time });
+    bxhExt.storage.local.set({ [readPrefix + id]: time });
     if (readPosts.size > readLimit) {
       const oldest = [...readPosts].sort((a, b) => a[1] - b[1]).slice(0, readPosts.size - readLimit);
-      chrome.storage.local.remove(oldest.map(([key]) => readPrefix + key));
+      for (const [key] of oldest) readPosts.delete(key);
+      bxhExt.storage.local.remove(oldest.map(([key]) => readPrefix + key));
     }
   }
 
@@ -100,7 +103,7 @@
 
     function block(kind, key, label) {
       closeMenu(panel);
-      chrome.storage.local.set({ [blockPrefix + kind + ':' + key]: label });
+      bxhExt.storage.local.set({ [blockPrefix + kind + ':' + key]: label });
     }
     action('不感兴趣', () => {
       const title = card.querySelector('.bbs-content__title, .bbs-content__content')?.textContent.trim();
@@ -127,9 +130,9 @@
         const word = input.value.trim();
         if (!word) return input.focus();
         closeMenu(panel);
-        chrome.storage.local.get({ postKeywords: [] }, ({ postKeywords }) => {
+        bxhExt.storage.local.get({ postKeywords: [] }, ({ postKeywords }) => {
           if (postKeywords.some(w => w.trim().toLowerCase() === word.toLowerCase())) return;
-          chrome.storage.local.set({ postKeywords: [...postKeywords, word] });
+          bxhExt.storage.local.set({ postKeywords: [...postKeywords, word] });
         });
       };
       input.onkeydown = event => {
@@ -145,7 +148,7 @@
     const read = readPosts.has(id);
     action(read ? '标记为未读' : '标记为已读', () => {
       closeMenu(panel);
-      if (read) chrome.storage.local.remove(readPrefix + id);
+      if (read) bxhExt.storage.local.remove(readPrefix + id);
       else markRead(id);
     });
     positionMenu(panel);
@@ -182,11 +185,14 @@
     if (panel) closeMenu(panel);
   });
 
-  function matchesText(item, selector, words) {
-    if (!words.length) return false;
+  const escapeRegExp = str => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const keywordPatterns = { postKeywords: null, commentKeywords: null };
+
+  function matchesText(item, selector, pattern) {
+    if (!pattern) return false;
     for (const field of item.querySelectorAll(selector)) {
-      const text = (field.dataset.bxhTopics ?? field.textContent).toLowerCase();
-      if (words.some(word => text.includes(word))) return true;
+      const text = field.dataset.bxhTopics ?? field.textContent;
+      if (text && pattern.test(text)) return true;
     }
     return false;
   }
@@ -195,10 +201,10 @@
     let blocked;
     if (item.matches(reply)) {
       blocked = (settings.blockReplyCy && !!item.querySelector('.children-item__comment-content.cy')) ||
-        (settings.commentKeywordsEnabled && matchesText(item, '.children-item__comment-content', settings.commentKeywords));
+        (settings.commentKeywordsEnabled && matchesText(item, '.children-item__comment-content', keywordPatterns.commentKeywords));
     } else if (item.matches(root)) {
       blocked = (settings.blockRootCy && !!item.querySelector('.comment-item__content.cy')) ||
-        (settings.commentKeywordsEnabled && matchesText(item, '.comment-item__content', settings.commentKeywords));
+        (settings.commentKeywordsEnabled && matchesText(item, '.comment-item__content', keywordPatterns.commentKeywords));
     } else {
       // 首页隐藏外层，其他列表直接隐藏帖子链接。
       const isLink = item.matches(link);
@@ -211,7 +217,7 @@
         blocks.has('post:' + id) || blocks.has('author:' + authorId(card)) ||
         !!card?.dataset.bxhTopicIds?.split(',').some(topic => blocks.has('community:' + topic)) ||
         (settings.blockVideos && (item.matches(video) || !!item.querySelector(video))) ||
-        matchesText(item, fields + ', [data-bxh-topics]', settings.postKeywords);
+        matchesText(item, fields + ', [data-bxh-topics]', keywordPatterns.postKeywords);
     }
     item.toggleAttribute('data-bxh-blocked', blocked);
   }
@@ -247,7 +253,9 @@
       if (key in values) settings[key] = values[key] ?? defaults[key];
     }
     for (const key of ['postKeywords', 'commentKeywords']) {
-      settings[key] = settings[key].map(word => word.trim().toLowerCase()).filter(Boolean);
+      const words = settings[key].map(word => word.trim()).filter(Boolean);
+      settings[key] = words;
+      keywordPatterns[key] = words.length ? new RegExp(words.map(escapeRegExp).join('|'), 'i') : null;
     }
     const checkComments = settings.commentKeywordsEnabled && settings.commentKeywords.length > 0;
     targets = post + ', ' + link;
@@ -263,7 +271,21 @@
     });
   }
 
-  chrome.storage.local.get(null, values => {
+  const loadInitial = callback => {
+    if (bxhExt.storage.local.getKeys) {
+      bxhExt.storage.local.getKeys(keys => {
+        const needed = keys.filter(key =>
+          key in defaults || key.startsWith(blockPrefix) || key.startsWith(readPrefix)
+        );
+        if (!needed.length) return callback({});
+        bxhExt.storage.local.get(needed, callback);
+      });
+    } else {
+      bxhExt.storage.local.get(null, callback);
+    }
+  };
+
+  loadInitial(values => {
     for (const [key, time] of Object.entries(values)) {
       if (key.startsWith(blockPrefix)) blocks.add(key.slice(blockPrefix.length));
       if (key.startsWith(readPrefix)) readPosts.set(key.slice(readPrefix.length), time);
@@ -272,7 +294,7 @@
     window.navigation?.addEventListener('currententrychange', recordVisit);
     configure(values);
   });
-  chrome.storage.onChanged.addListener((changes, area) => {
+  bxhExt.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     const changed = new Set();
     let blocksChanged = false;

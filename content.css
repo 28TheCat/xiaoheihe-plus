@@ -3,7 +3,7 @@
 :root { --bxh-panel-radius: 8px; }
 
 /* 保留原站启动动画，让遮罩底色与页面一致。 */
-html.bxh-enabled body .website-loading { background-color: #fff !important; }
+html.bxh-enabled body .website-loading { background-color: var(--bxh-page, #fff) !important; }
 
 .bxh-topbar {
   position: sticky;
@@ -17,7 +17,7 @@ html.bxh-enabled body .website-loading { background-color: #fff !important; }
   height: 64px;
   padding: 0 32px;
   box-sizing: border-box;
-  background: #fff !important;
+  background: var(--bxh-surface, #fff) !important;
   box-shadow: 0 6px 12px rgba(0,0,0,.06);
   font: inherit;
 }
@@ -77,9 +77,9 @@ body:has(> .bxh-floating) .scroll-list__button-group > .scroll-list__top-btn { d
   align-items: center;
   gap: 6px;
   padding: 0 8px 0 12px !important;
-  border: 1px solid #e2e6ea !important;
+  border: 1px solid var(--bxh-line, #e2e6ea) !important;
   border-radius: 8px !important;
-  background: #f7f8f9 !important;
+  background: var(--bxh-raised, #f7f8f9) !important;
   box-shadow: none !important;
   transition: border-color .16s, background-color .16s, box-shadow .16s;
 }
@@ -91,7 +91,7 @@ body:has(> .bxh-floating) .scroll-list__button-group > .scroll-list__top-btn { d
   border: 0;
   outline: 0;
   background: transparent;
-  color: #14191e !important;
+  color: var(--bxh-text, #14191e) !important;
   font-size: 13px !important;
 }
 .bxh-topbar input::placeholder { color: #8a9299 !important; opacity: 1; }
@@ -192,57 +192,6 @@ html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content {
 
 html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content .nav-links {
   display: none !important;
-}
-
-html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content > .bbs-community__search-module.bxh-nav-search {
-  position: absolute !important;
-  left: 50% !important;
-  right: auto !important;
-  bottom: auto !important;
-  top: 50% !important;
-  transform: translate(-50%, -50%) !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  flex: none !important;
-  width: 328px !important;
-  max-width: calc(100vw - 32px) !important;
-  min-width: 0 !important;
-  height: 42px !important;
-  z-index: 100 !important;
-}
-
-html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content > .bbs-community__search-module.bxh-nav-search .search-input-wrap.search,
-html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content > .bbs-community__search-module.bxh-nav-search .el-autocomplete,
-html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content > .bbs-community__search-module.bxh-nav-search .el-input,
-html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content > .bbs-community__search-module.bxh-nav-search .el-input__wrapper {
-  width: 100% !important;
-  height: 42px !important;
-  box-sizing: border-box !important;
-}
-
-/* 顶栏与原搜索框同为白底，用浅灰底和内描边区分。 */
-html.bxh-enabled.bxh-has-nav-search .bxh-nav-search .el-input__wrapper {
-  background-color: #f1f3f5 !important;
-  box-shadow: inset 0 0 0 1px #cbd1d7 !important;
-  transition: background-color 150ms, box-shadow 150ms;
-}
-
-html.bxh-enabled.bxh-has-nav-search .bxh-nav-search .el-input__wrapper:hover {
-  box-shadow: inset 0 0 0 1px #929ba4 !important;
-}
-
-html.bxh-enabled.bxh-has-nav-search .bxh-nav-search .el-input__wrapper:focus-within {
-  background-color: #f1f3f5 !important;
-  box-shadow: inset 0 0 0 1px #929ba4 !important;
-}
-
-html.bxh-enabled.bxh-has-nav-search .bxh-nav-search .search-input__action--search .hb-icon {
-  color: #606b76 !important;
-}
-
-html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content > .bbs-community__search-module.bxh-nav-search .search__pull-list {
-  top: 48px !important;
-  z-index: 2000 !important;
 }
 
 html.bxh-enabled.bxh-has-nav-search section#page-bbs-community {

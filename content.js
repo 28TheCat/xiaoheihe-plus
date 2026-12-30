@@ -26,9 +26,8 @@
   };
 
   let settings = { ...DEFAULT_SETTINGS };
-  const extensionStorage = globalThis.chrome?.storage;
-  // Firefox 的 chrome 命名空间使用回调，异步缓存改用 browser API。
-  const cacheStorage = globalThis.browser?.storage?.local ?? extensionStorage?.local;
+  const extensionStorage = bxhExt.storage;
+  const cacheStorage = bxhExt.asyncStorage?.local;
 
   // Vue Router 首次导航会主动读取 scroll，浏览器的 manual 模式无法阻止它。
   // 只清除首页重载的旧坐标，保留路由索引、前进后退和详情页状态。
@@ -151,10 +150,10 @@
           .search-input-wrap .el-input { display:flex; width:var(--bxh-input-width)!important; margin-inline:auto; }
           .search__pull-list, .search-input-popper { width:100%!important; left:0!important; box-sizing:border-box; }
           .el-input__wrapper { background:transparent!important; box-shadow:none!important; border:0!important; padding:0 8px 0 12px!important; gap:6px; }
-          .el-input__inner { font-size:13px!important; color:#14191e!important; }
-          .el-input__inner::placeholder { color:#8a9299!important; }
-          .search-input__action--search .hb-icon { font-size:16px!important; color:#59636e!important; }
-          .search-input__action--search:hover { background:#e9edf1; border-radius:6px; }
+          .el-input__inner { font-size:13px!important; color:var(--bxh-text, #14191e)!important; }
+          .el-input__inner::placeholder { color:var(--bxh-muted, #8a9299)!important; }
+          .search-input__action--search .hb-icon { font-size:16px!important; color:var(--bxh-muted, #59636e)!important; }
+          .search-input__action--search:hover { background:var(--bxh-raised, #e9edf1); border-radius:6px; }
           .search__pull-list, .search-input-popper { max-height:var(--panel-limit)!important; overflow-y:auto; }
           .search__pull-list:has(.search__suggestion) { height:auto!important; }
           .search__pull-list:has(> .search__suggestion:only-child:empty) { display:none!important; }
@@ -598,8 +597,13 @@
   }
 
   function init() {
+    let rootCheckRaf = 0;
     rootMutationObserver = new MutationObserver(() => {
-      checkAndBind();
+      if (rootCheckRaf) return;
+      rootCheckRaf = requestAnimationFrame(() => {
+        rootCheckRaf = 0;
+        checkAndBind();
+      });
     });
 
     if (!extensionStorage?.sync) {

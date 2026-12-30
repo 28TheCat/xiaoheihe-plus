@@ -39,7 +39,7 @@
       ],
       "all_frames": true,
       "css": ["theme.css", "filters.css"],
-      "js": ["theme.js", "filters.js", "app-links.js", "autoplay.js"],
+      "js": ["ext-api.js", "theme.js", "filters.js", "app-links.js", "autoplay.js"],
       "run_at": "document_start"
     },
     {

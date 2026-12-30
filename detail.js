@@ -86,7 +86,7 @@
   });
   let dialog, current, frame, opener, scrollYBefore, closing, closeTimer;
   let listEntry;
-  chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  bxhExt.runtime.onMessage.addListener((message, sender, respond) => {
     if (message?.type === 'bxh-original-post') {
       respond(dialog && !closing && valid(location) ? location.href : null);
     }
@@ -184,11 +184,11 @@
     }
   }
 
-  chrome.storage.sync.get(BXH_DETAIL_DEFAULTS, values => {
+  bxhExt.storage.sync.get(BXH_DETAIL_DEFAULTS, values => {
     Object.assign(options, values);
     if (frame) layout(pool.get(frame.src));
   });
-  chrome.storage.onChanged.addListener((changes, area) => {
+  bxhExt.storage.onChanged.addListener((changes, area) => {
     if (area !== 'sync' || !Object.keys(options).some(key => changes[key])) return;
     for (const key of Object.keys(options)) {
       if (changes[key]) options[key] = changes[key].newValue ?? BXH_DETAIL_DEFAULTS[key];
@@ -566,7 +566,15 @@
     }
     document.body.append(toc);
   }
-  const watch = new MutationObserver(syncArticle);
+  let syncArticleRaf = 0;
+  const scheduleSyncArticle = () => {
+    if (syncArticleRaf) return;
+    syncArticleRaf = requestAnimationFrame(() => {
+      syncArticleRaf = 0;
+      syncArticle();
+    });
+  };
+  const watch = new MutationObserver(scheduleSyncArticle);
   watch.observe(document.body,{subtree:true,childList:true});
   watch.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
 
@@ -574,7 +582,7 @@
     html.bxh-post-ready body .website-loading {display:none!important}
     html,body,#app,#app>main,#page-bbs-link,#page-bbs-link>.content,#page-bbs-link>.content>.list,.hb-bbs-link {
       margin:0!important;padding:0!important;min-width:0!important;max-width:none!important;width:100%!important;
-      height:auto!important;min-height:0!important;box-sizing:border-box!important;background:#fff!important;
+      height:auto!important;min-height:0!important;box-sizing:border-box!important;background:var(--bxh-surface, #fff)!important;
     }
     html,body {height:100%!important;overflow:hidden!important;overscroll-behavior:contain}
     body {--rail:100%; display:block!important}
@@ -613,7 +621,7 @@
       content:""!important;left:12px!important;width:calc(100% - 24px)!important;
       height:1px!important;transform:scaleY(.5)!important;background:#cbd1d8!important
     }
-    #page-bbs-link .hb-bbs-link__reply-target {position:relative!important;inset:auto!important;flex:none!important;padding:8px 14px!important;background:white;box-shadow:0 -1px 0 #edf0f3;box-sizing:border-box}
+    #page-bbs-link .hb-bbs-link__reply-target {position:relative!important;inset:auto!important;flex:none!important;padding:8px 14px!important;background:var(--bxh-surface, white);box-shadow:0 -1px 0 var(--bxh-line, #edf0f3);box-sizing:border-box}
     #page-bbs-link .hb-bbs-link__container::-webkit-scrollbar {display:none!important;width:0!important}
     #page-bbs-link .link-comment__reply {margin:0!important}
     /* 计数和翻页箭头共用悬浮层，只让箭头随鼠标淡出。 */

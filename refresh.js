@@ -112,6 +112,7 @@
   }
 
   let cache, unsubscribe;
+  const matched = new WeakMap();
   function classifyCards() {
     const client = document.querySelector('#app')?.__vue_app__?._context?.provides?.VUE_QUERY_CLIENT;
     const nextCache = client?.getQueryCache?.();
@@ -126,8 +127,12 @@
       });
     }
     const posts = indexFeed(client?.getQueryData(queryKey));
+    const snapshot = posts ?? null;
     for (const card of document.querySelectorAll('.bbs-home__content-item > a.hb-cpt__bbs-content')) {
       const id = card.pathname.split('/').filter(Boolean).pop();
+      const prev = matched.get(card);
+      if (prev?.snapshot === snapshot && prev.id === id) continue;
+      matched.set(card, { snapshot, id });
       const entry = posts?.get(id);
       setField(card, 'data-bxh-type', entry?.type);
       setField(card, 'data-bxh-topics', entry?.names);

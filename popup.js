@@ -8,7 +8,7 @@ const DEFAULT_SETTINGS = {
 };
 
 function loadSettings() {
-  chrome.storage.sync.get(DEFAULT_SETTINGS, (items) => {
+  bxhExt.storage.sync.get(DEFAULT_SETTINGS, (items) => {
     for (const [key, value] of Object.entries(BXH_DETAIL_DEFAULTS)) {
       const control = document.getElementById(key);
       const prop = typeof value === 'boolean' ? 'checked' : 'value';
@@ -24,10 +24,21 @@ function loadSettings() {
 }
 
 function setupFilters() {
-  const local = chrome.storage.local;
+  const local = bxhExt.storage.local;
   const panel = document.getElementById('cardBlocks');
   const labels = { post: '帖子', author: '作者', community: '社区' };
-  local.get(null, values => {
+  const getBlockEntries = callback => {
+    if (local.getKeys) {
+      local.getKeys(keys => {
+        const blockKeys = keys.filter(key => key.startsWith('bxhBlock:'));
+        if (!blockKeys.length) return callback({});
+        local.get(blockKeys, callback);
+      });
+    } else {
+      local.get(null, callback);
+    }
+  };
+  getBlockEntries(values => {
     const tags = panel.querySelector('.tags');
     for (const [key, name] of Object.entries(values)) {
       if (!key.startsWith('bxhBlock:')) continue;
@@ -107,11 +118,11 @@ function setupFilters() {
 }
 
 function saveSetting(patch) {
-  chrome.storage.sync.set(patch);
+  bxhExt.storage.sync.set(patch);
 }
 
 async function showOriginalLink() {
-  const tabs = globalThis.browser?.tabs ?? chrome.tabs;
+  const tabs = bxhExt.tabs;
   const [tab] = await tabs.query({active:true, currentWindow:true});
   if (!tab?.id) return;
   const url = await tabs.sendMessage(tab.id, {type:'bxh-original-post'}).catch(() => null);

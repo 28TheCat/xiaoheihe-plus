@@ -14,7 +14,7 @@
   if (window.frameElement?.matches('dialog.bxh-detail .bxh-sheet > iframe, iframe.bxh-search-panel')) {
     const style = document.createElement('style');
     style.textContent = `
-      html body .website-loading { background-color: #fff !important; }
+      html body .website-loading { background-color: var(--bxh-surface, #fff) !important; }
     `;
     document.documentElement.append(style);
   }
