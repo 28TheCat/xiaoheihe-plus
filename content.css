@@ -1,6 +1,8 @@
 /* Xiaoheihe Plus - 小黑盒瀑布流样式 */
 
 :root { --bxh-panel-radius: 8px; }
+/* 加载列表和打开弹窗时，为系统滚动条保留相同的宽度。 */
+html.bxh-enabled { scrollbar-gutter: stable; }
 
 /* 保留原站启动动画，让遮罩底色与页面一致。 */
 html.bxh-enabled body .website-loading { background-color: var(--bxh-page, #fff) !important; }
@@ -146,12 +148,9 @@ body:has(> .bxh-floating) .scroll-list__button-group > .scroll-list__top-btn { d
   border-radius: 7px;
 }
 
+/* 与原站吸顶导航共用一行，发布按钮和账号菜单沿用原站定位。 */
+.bxh-topbar:has(+ nav.nav) { margin-bottom: -64px; }
 html.bxh-enabled.bxh-has-nav-search nav.nav {
-  position: fixed !important;
-  inset: 0 0 auto !important;
-  height: 64px !important;
-  padding: 0 32px !important;
-  box-sizing: border-box;
   background: transparent !important;
   box-shadow: none !important;
   pointer-events: none;
@@ -177,19 +176,6 @@ html.bxh-enabled #app > main {
 }
 
 /* 顶部导航栏：隐藏导航链接，将搜索框移入顶部 */
-html.bxh-enabled.bxh-has-nav-search nav.nav,
-html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content {
-  overflow: visible !important;
-}
-
-html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content {
-  display: flex !important;
-  max-width: none !important;
-  width: 100% !important;
-  align-items: center !important;
-  gap: 24px !important;
-}
-
 html.bxh-enabled.bxh-has-nav-search nav.nav .nav-content .nav-links {
   display: none !important;
 }
@@ -250,8 +236,13 @@ html.bxh-enabled.bxh-hide-sidebar section#page-bbs-community > .content > .cpt-r
   display: none !important;
 }
 
-/* 瀑布流列表容器 */
+/* 将图片层级限制在列表内，避免遮挡原站回顶按钮。 */
+html.bxh-enabled .hb-bbs-home > .scroll-list__button-group {
+  z-index: 1;
+}
+
 html.bxh-enabled .bbs-home__content-list.bxh-masonry-container {
+  isolation: isolate;
   position: relative !important;
   width: 100% !important;
   display: block !important;
